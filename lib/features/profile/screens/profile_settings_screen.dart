@@ -14,10 +14,13 @@ import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/features/profile/services/app_version_service.dart';
 import 'package:jade/features/profile/services/update_check_session.dart';
 import 'package:jade/core/services/token_authentication_service.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 import 'package:jade/features/profile/services/update_service.dart';
 import 'package:jade/features/profile/widgets/profile_pickers.dart';
 import 'package:jade/features/profile/widgets/profile_update_dialog.dart';
 import 'package:jade/features/profile/widgets/token_authentication_dialog.dart';
+import 'package:jade/router/routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
@@ -29,6 +32,7 @@ class ProfileSettingsScreen extends StatefulWidget {
     this.tokenAuthenticationService,
     this.updateCheckSession,
     this.updateHttpClient,
+    this.aiTranslationSettingsStore,
   });
 
   final CacheService? cacheService;
@@ -40,6 +44,9 @@ class ProfileSettingsScreen extends StatefulWidget {
 
   /// 检查更新使用的 http.Client；仅测试注入，默认按既有行为创建。
   final http.Client? updateHttpClient;
+
+  /// AI 翻译配置 store；默认按需创建（测试可注入内存实现）。
+  final AiTranslationSettingsStore? aiTranslationSettingsStore;
 
   @override
   State<ProfileSettingsScreen> createState() => _ProfileSettingsScreenState();
@@ -57,6 +64,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   String _appVersion = '…';
   var _checkingUpdate = false;
   GitHubReleaseAsset? _selectedUpdateAsset;
+  AiTranslationSettingsStore? _aiTranslationSettingsStore;
+
+  /// null 表示状态加载中。
+  bool? _aiTranslationConfigured;
 
   @override
   void initState() {
@@ -68,6 +79,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         widget.updateCheckSession ?? UpdateCheckSession.shared;
     unawaited(_loadCacheSize());
     unawaited(_loadAppVersion());
+    unawaited(_loadAiTranslationStatus());
   }
 
   void _onVersionTap() {
@@ -152,6 +164,27 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (!mounted) return;
       setState(() => _appVersion = '未知');
     }
+  }
+
+  /// 异步读取 AI 翻译配置状态；读取失败按「未配置」处理。
+  Future<void> _loadAiTranslationStatus() async {
+    try {
+      final store = _aiTranslationSettingsStore ??=
+          widget.aiTranslationSettingsStore ??
+          await AiTranslationSettingsStore.createDefault();
+      final settings = await store.read();
+      if (!mounted) return;
+      setState(() => _aiTranslationConfigured = settings.isConfigured);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _aiTranslationConfigured = false);
+    }
+  }
+
+  Future<void> _openAiTranslationSettings() async {
+    await context.push(AppRoutes.profileAiTranslation);
+    if (!mounted) return;
+    unawaited(_loadAiTranslationStatus());
   }
 
   Future<void> _checkForUpdate() async {
@@ -310,6 +343,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         subtitle: Text(githubProxyLabel(githubProxy)),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => _openGithubProxyPicker(context),
+      ),
+      ListTile(
+        leading: const Icon(Icons.translate),
+        title: const Text('AI 翻译'),
+        subtitle: Text(
+          _aiTranslationConfigured == null
+              ? '…'
+              : (_aiTranslationConfigured! ? '已配置' : '未配置'),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _openAiTranslationSettings,
       ),
       ListTile(
         leading: const Icon(Icons.info_outline),
