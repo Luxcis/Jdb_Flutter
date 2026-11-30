@@ -100,6 +100,24 @@ void main() {
     expect(router.state.matchedLocation, AppRoutes.home);
   });
 
+  testWidgets('未登录可进入 AI 翻译设置页（设置页子路径放行）', (tester) async {
+    final auth = await createAuth(false);
+    final router = AppRouter.build(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    router.go(AppRoutes.profileAiTranslation);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(router.state.matchedLocation, AppRoutes.profileAiTranslation);
+  });
+
   testWidgets('从首页进入 rankings tab=hot 打开看热播 Tab', (tester) async {
     final auth = await createAuth(false);
     final router = AppRouter.buildForTest(initialLocation: '/rankings');

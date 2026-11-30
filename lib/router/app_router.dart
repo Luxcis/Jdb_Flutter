@@ -91,11 +91,12 @@ class AppRouter {
 
   /// 需要登录的 `/profile/**` 子页。
   ///
-  /// `/profile` 标签页自身在未登录时展示登录引导，`/profile/settings` 承载
-  /// 本地设置（线路/主题等），二者保持未登录可达。
+  /// `/profile` 标签页自身在未登录时展示登录引导，`/profile/settings` 及其
+  /// 子路径承载本地设置（线路/主题/AI 翻译等），保持未登录可达。
   static bool _isProtectedLocation(String location) {
     if (!location.startsWith('${AppRoutes.profile}/')) return false;
-    return location != AppRoutes.profileSettings;
+    return !(location == AppRoutes.profileSettings ||
+        location.startsWith('${AppRoutes.profileSettings}/'));
   }
 
   static List<RouteBase> get _routes => [
@@ -353,6 +354,10 @@ class AppRouter {
     GoRoute(
       path: AppRoutes.profileSettings,
       builder: (c, s) => const ProfileSettingsScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.profileAiTranslation,
+      builder: (c, s) => const AiTranslationSettingsScreen(),
     ),
     GoRoute(
       path: AppRoutes.followTagMovies,
