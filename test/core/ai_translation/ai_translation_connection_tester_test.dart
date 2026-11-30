@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:jade/features/profile/models/ai_translation_settings.dart';
-import 'package:jade/features/profile/services/ai_translation_connection_tester.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings.dart';
+import 'package:jade/core/ai_translation/ai_translation_connection_tester.dart';
 
 /// 以 UTF-8 字节构造 JSON 响应（不携带 charset，覆盖服务端常见行为）。
 http.Response _jsonResponse(Object body, [int status = 200]) {

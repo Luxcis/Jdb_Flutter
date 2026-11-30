@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
-import 'package:jade/features/profile/models/ai_translation_settings.dart';
-import 'package:jade/features/profile/services/ai_translation_connection_tester.dart';
-import 'package:jade/features/profile/services/ai_translation_settings_store.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings.dart';
+import 'package:jade/core/ai_translation/ai_translation_connection_tester.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 
 /// AI 翻译二级设置页：协议选择 + 接口/密钥/模型/提示词 + 测试连接与保存。
 class AiTranslationSettingsScreen extends StatefulWidget {

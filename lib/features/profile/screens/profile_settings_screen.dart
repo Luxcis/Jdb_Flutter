@@ -14,7 +14,7 @@ import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/features/profile/services/app_version_service.dart';
 import 'package:jade/features/profile/services/update_check_session.dart';
 import 'package:jade/core/services/token_authentication_service.dart';
-import 'package:jade/features/profile/services/ai_translation_settings_store.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 import 'package:jade/features/profile/services/update_service.dart';
 import 'package:jade/features/profile/widgets/profile_pickers.dart';
 import 'package:jade/features/profile/widgets/profile_update_dialog.dart';

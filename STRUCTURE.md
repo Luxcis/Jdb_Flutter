@@ -38,6 +38,7 @@ lib/
 
 | 目录 | 职责 | 主要内容 |
 |------|------|---------|
+| `ai_translation/` | 跨 feature 的 AI 翻译基础设施 | `ai_translation_settings.dart`（配置模型/协议/地址拼接/默认提示词）、`ai_translation_settings_store.dart`（SharedPreferences + 安全存储）、`ai_protocol_request.dart`（三协议请求头/请求体/响应解析）、`ai_translation_connection_tester.dart`（测试连接）、`ai_translation_service.dart`（影片标题翻译请求） |
 | `constants/` | 全局常量 | `app_constants.dart`（兜底域名、图片 CDN、版本等） |
 | `device/` | 设备信息 | `login_device_info_service.dart`（登录设备参数） |
 | `models/` | 跨 feature 共享模型 | 影片、演员、导演、片商、系列、番号、磁链、评论、标签、排行榜、分页、启动数据等（`*.g.dart` 为 `build_runner` 生成） |

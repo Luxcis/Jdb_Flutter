@@ -1,7 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jade/core/storage/login_credential_store.dart';
 import 'package:jade/core/storage/storage_keys.dart';
-import 'package:jade/features/profile/models/ai_translation_settings.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 密钥在安全存储中的 key；其余四项走 SharedPreferences。

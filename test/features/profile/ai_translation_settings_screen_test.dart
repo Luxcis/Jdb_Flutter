@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jade/features/profile/models/ai_translation_settings.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings.dart';
 import 'package:jade/features/profile/screens/ai_translation_settings_screen.dart';
-import 'package:jade/features/profile/services/ai_translation_connection_tester.dart';
-import 'package:jade/features/profile/services/ai_translation_settings_store.dart';
+import 'package:jade/core/ai_translation/ai_translation_connection_tester.dart';
+import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 
 final class _FakeStore implements AiTranslationSettingsStore {
   _FakeStore([this.settings = const AiTranslationSettings()]);
