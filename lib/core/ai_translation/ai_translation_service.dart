@@ -54,16 +54,17 @@ String buildAiTranslationMessage({
 /// 使用已保存的 AI 翻译配置发起一次影片标题翻译请求。
 ///
 /// 不经过 `ApiClient` 与日志拦截器，避免密钥进入请求日志；协议构造与响应
-/// 解析复用 [AiProtocolRequest]，`http.Client` 与超时时长可注入，便于测试。
+/// 解析复用 [AiProtocolRequest]。超时默认取配置中的
+/// [AiTranslationSettings.timeout]；`http.Client` 与超时可注入，便于测试。
 class AiTranslationService {
-  const AiTranslationService({
-    http.Client? client,
-    Duration timeout = const Duration(seconds: 15),
-  }) : _client = client,
-       _timeout = timeout;
+  const AiTranslationService({http.Client? client, Duration? timeout})
+    : _client = client,
+      _timeoutOverride = timeout;
 
   final http.Client? _client;
-  final Duration _timeout;
+
+  /// 仅测试注入用；为 null 时使用配置中的超时。
+  final Duration? _timeoutOverride;
 
   Future<AiTranslationResult> translate({
     required AiTranslationSettings settings,
@@ -76,6 +77,7 @@ class AiTranslationService {
       );
     }
     final apiKey = settings.apiKey.trim();
+    final timeout = _timeoutOverride ?? settings.timeout;
     final client = _client ?? http.Client();
     try {
       final request = http.Request(
@@ -104,12 +106,12 @@ class AiTranslationService {
       final response = await client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(_timeout);
+          .timeout(timeout);
       return _describe(settings.protocol, response, apiKey);
     } on TimeoutException {
       return AiTranslationResult.failure(
         AiTranslationStatus.timeout,
-        '翻译超时（${_timeout.inSeconds} 秒）',
+        '翻译超时（${timeout.inSeconds} 秒）',
       );
     } catch (_) {
       return const AiTranslationResult.failure(

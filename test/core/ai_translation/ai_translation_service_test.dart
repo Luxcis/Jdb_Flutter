@@ -21,6 +21,7 @@ AiTranslationSettings _settings({
   String apiKey = 'k',
   String model = 'm',
   String prompt = 'P',
+  int timeoutSeconds = 30,
 }) {
   return AiTranslationSettings(
     protocol: protocol,
@@ -28,6 +29,7 @@ AiTranslationSettings _settings({
     apiKey: apiKey,
     model: model,
     prompt: prompt,
+    timeoutSeconds: timeoutSeconds,
   );
 }
 
@@ -256,6 +258,23 @@ void main() {
 
       expect(result.status, AiTranslationStatus.timeout);
       expect(result.message, contains('翻译超时'));
+    });
+
+    test('未注入超时时使用配置中的超时秒数', () async {
+      final service = AiTranslationService(
+        client: MockClient((_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 1100));
+          return _jsonResponse({});
+        }),
+      );
+
+      final result = await service.translate(
+        settings: _settings(timeoutSeconds: 1),
+        text: 'T',
+      );
+
+      expect(result.status, AiTranslationStatus.timeout);
+      expect(result.message, '翻译超时（1 秒）');
     });
 
     test('响应结构不符合所选协议', () async {

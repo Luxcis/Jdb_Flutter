@@ -9,14 +9,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AiTranslationSettings 模型', () {
-    test('默认协议为 OpenAI 兼容、默认提示词生效且判定未配置', () {
+    test('默认协议为 OpenAI 兼容、默认提示词与默认超时生效且判定未配置', () {
       const settings = AiTranslationSettings();
       expect(settings.protocol, AiRequestProtocol.openAiCompatible);
       expect(settings.prompt, defaultAiTranslationPrompt);
       expect(settings.endpoint, isEmpty);
       expect(settings.apiKey, isEmpty);
       expect(settings.model, isEmpty);
+      expect(settings.timeoutSeconds, 30);
+      expect(settings.timeout, const Duration(seconds: 30));
       expect(settings.isConfigured, isFalse);
+    });
+
+    test('超时校验：仅接受 1-300 的整数秒', () {
+      for (final valid in ['1', '30', ' 60 ', '300']) {
+        expect(aiTranslationTimeoutError(valid), isNull);
+      }
+      for (final invalid in ['', '  ', '0', '301', '-1', '1.5', 'abc']) {
+        expect(
+          aiTranslationTimeoutError(invalid),
+          '请输入 1-300 的整数秒',
+          reason: '输入：$invalid',
+        );
+      }
     });
 
     test('内置默认提示词为影片标题翻译模板', () {
@@ -197,6 +212,7 @@ void main() {
           apiKey: ' sk-test ',
           model: ' claude-3-5-sonnet ',
           prompt: '自定义提示词',
+          timeoutSeconds: 45,
         ),
       );
 
@@ -206,6 +222,8 @@ void main() {
       expect(settings.apiKey, 'sk-test');
       expect(settings.model, 'claude-3-5-sonnet');
       expect(settings.prompt, '自定义提示词');
+      expect(settings.timeoutSeconds, 45);
+      expect(prefs.getInt(StorageKeys.aiTranslationTimeout), 45);
       expect(
         prefs.getString(StorageKeys.aiTranslationProtocol),
         AiRequestProtocol.anthropic.storageValue,
@@ -219,7 +237,7 @@ void main() {
       expect(secure['ai_translation_api_key'], 'sk-test');
     });
 
-    test('模拟重启（新建 store 读取）后五项仍为保存值', () async {
+    test('模拟重启（新建 store 读取）后各项仍为保存值', () async {
       final prefs = await SharedPreferences.getInstance();
       final secure = InMemorySecureValueStore();
       const saved = AiTranslationSettings(
@@ -228,6 +246,7 @@ void main() {
         apiKey: 'k',
         model: 'gemini-1.5-flash',
         prompt: 'p',
+        timeoutSeconds: 90,
       );
       await AiTranslationSettingsStore(prefs, secure).save(saved);
 

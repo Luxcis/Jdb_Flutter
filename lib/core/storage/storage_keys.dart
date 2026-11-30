@@ -19,6 +19,7 @@ class StorageKeys {
   static const String aiTranslationEndpoint = 'key_ai_translation_endpoint';
   static const String aiTranslationModel = 'key_ai_translation_model';
   static const String aiTranslationPrompt = 'key_ai_translation_prompt';
+  static const String aiTranslationTimeout = 'key_ai_translation_timeout';
 }
 
 class StorageService {

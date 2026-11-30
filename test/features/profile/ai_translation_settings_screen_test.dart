@@ -26,6 +26,7 @@ final class _FakeStore implements AiTranslationSettingsStore {
       apiKey: value.apiKey.trim(),
       model: value.model.trim(),
       prompt: value.prompt,
+      timeoutSeconds: value.timeoutSeconds,
     );
   }
 }
@@ -35,6 +36,7 @@ typedef _TesterCall = ({
   String endpoint,
   String apiKey,
   String model,
+  Duration? timeout,
 });
 
 final class _FakeTester implements AiTranslationConnectionTester {
@@ -49,12 +51,14 @@ final class _FakeTester implements AiTranslationConnectionTester {
     required String endpoint,
     required String apiKey,
     required String model,
+    Duration? timeout,
   }) async {
     calls.add((
       protocol: protocol,
       endpoint: endpoint,
       apiKey: apiKey,
       model: model,
+      timeout: timeout,
     ));
     return result;
   }
@@ -63,6 +67,7 @@ final class _FakeTester implements AiTranslationConnectionTester {
 const _endpointKey = Key('ai-translation-endpoint');
 const _apiKeyKey = Key('ai-translation-api-key');
 const _modelKey = Key('ai-translation-model');
+const _timeoutKey = Key('ai-translation-timeout');
 const _promptKey = Key('ai-translation-prompt');
 const _protocolKey = Key('ai-translation-protocol');
 const _testKey = Key('ai-translation-test');
@@ -109,7 +114,7 @@ Future<void> _fillRequired(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('A2 展示五项输入、默认协议与默认提示词，密钥可显隐', (tester) async {
+  testWidgets('A2 展示六项输入、默认协议/提示词/超时，密钥可显隐', (tester) async {
     _useTallView(tester);
     await _open(tester, AiTranslationSettingsScreen(store: _FakeStore()));
 
@@ -118,11 +123,13 @@ void main() {
     expect(find.byKey(_endpointKey), findsOneWidget);
     expect(find.byKey(_apiKeyKey), findsOneWidget);
     expect(find.byKey(_modelKey), findsOneWidget);
+    expect(find.byKey(_timeoutKey), findsOneWidget);
     expect(find.byKey(_promptKey), findsOneWidget);
     expect(
       _field(tester, _promptKey).controller!.text,
       defaultAiTranslationPrompt,
     );
+    expect(_field(tester, _timeoutKey).controller!.text, '30');
 
     expect(_field(tester, _apiKeyKey).obscureText, isTrue);
     await tester.tap(find.byTooltip('显示密钥'));
@@ -271,6 +278,7 @@ void main() {
       endpoint: 'https://api.openai.com/v1',
       apiKey: 'k',
       model: 'm',
+      timeout: const Duration(seconds: 30),
     ));
     expect(find.byKey(const Key('ai-translation-test-result')), findsOneWidget);
     expect(find.text('连接成功'), findsOneWidget);
@@ -352,5 +360,62 @@ void main() {
     expect(find.text('保存失败，请重试'), findsOneWidget);
     expect(find.byKey(_saveKey), findsOneWidget);
     expect(store.settings.isConfigured, isFalse);
+  });
+
+  testWidgets('A11 超时默认 30 秒，修改后保存并回显', (tester) async {
+    _useTallView(tester);
+    final store = _FakeStore();
+    await _open(tester, AiTranslationSettingsScreen(store: store));
+
+    expect(_field(tester, _timeoutKey).controller!.text, '30');
+
+    await tester.enterText(find.byKey(_timeoutKey), '60');
+    await tester.tap(find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+
+    expect(store.saveCalls, 1);
+    expect(store.settings.timeoutSeconds, 60);
+
+    await _open(tester, AiTranslationSettingsScreen(store: store));
+    expect(_field(tester, _timeoutKey).controller!.text, '60');
+  });
+
+  testWidgets('A12 超时为空或越界拒绝保存并内联提示', (tester) async {
+    _useTallView(tester);
+    final store = _FakeStore();
+    await _open(tester, AiTranslationSettingsScreen(store: store));
+
+    for (final invalid in ['', '0', '301']) {
+      await tester.enterText(find.byKey(_timeoutKey), invalid);
+      await tester.tap(find.byKey(_saveKey));
+      await tester.pump();
+
+      expect(
+        find.text('请输入 1-300 的整数秒'),
+        findsOneWidget,
+        reason: '输入：$invalid',
+      );
+      expect(store.saveCalls, 0, reason: '输入：$invalid');
+    }
+  });
+
+  testWidgets('A13 测试连接使用当前输入的超时', (tester) async {
+    _useTallView(tester);
+    final fakeTester = _FakeTester();
+    await _open(
+      tester,
+      AiTranslationSettingsScreen(
+        store: _FakeStore(),
+        connectionTester: fakeTester,
+      ),
+    );
+
+    await _fillRequired(tester);
+    await tester.enterText(find.byKey(_timeoutKey), '90');
+    await tester.pump();
+    await tester.tap(find.byKey(_testKey));
+    await tester.pumpAndSettle();
+
+    expect(fakeTester.calls.single.timeout, const Duration(seconds: 90));
   });
 }

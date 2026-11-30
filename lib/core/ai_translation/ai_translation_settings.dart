@@ -52,6 +52,13 @@ enum AiRequestProtocol {
   }
 }
 
+/// 默认翻译请求超时秒数。
+const int defaultAiTranslationTimeoutSeconds = 30;
+
+/// 允许配置的翻译超时秒数范围。
+const int minAiTranslationTimeoutSeconds = 1;
+const int maxAiTranslationTimeoutSeconds = 300;
+
 /// 从未保存过提示词时使用的内置默认翻译模板。
 ///
 /// 翻译能力会把待翻译标题以 `<translate_input>…</translate_input>` 包裹后
@@ -74,6 +81,7 @@ final class AiTranslationSettings {
     this.apiKey = '',
     this.model = '',
     this.prompt = defaultAiTranslationPrompt,
+    this.timeoutSeconds = defaultAiTranslationTimeoutSeconds,
   });
 
   final AiRequestProtocol protocol;
@@ -81,6 +89,12 @@ final class AiTranslationSettings {
   final String apiKey;
   final String model;
   final String prompt;
+
+  /// 翻译请求超时秒数；未保存过时为 [defaultAiTranslationTimeoutSeconds]。
+  final int timeoutSeconds;
+
+  /// 超时秒数对应的时长，供请求链路直接使用。
+  Duration get timeout => Duration(seconds: timeoutSeconds);
 
   /// 「已配置」判定：接口、密钥、模型均非空；提示词与协议不参与。
   bool get isConfigured =>
@@ -96,11 +110,13 @@ final class AiTranslationSettings {
         other.endpoint == endpoint &&
         other.apiKey == apiKey &&
         other.model == model &&
-        other.prompt == prompt;
+        other.prompt == prompt &&
+        other.timeoutSeconds == timeoutSeconds;
   }
 
   @override
-  int get hashCode => Object.hash(protocol, endpoint, apiKey, model, prompt);
+  int get hashCode =>
+      Object.hash(protocol, endpoint, apiKey, model, prompt, timeoutSeconds);
 
   @override
   String toString() =>
@@ -126,6 +142,19 @@ String? aiTranslationEndpointError(String value) {
       (uri.scheme != 'http' && uri.scheme != 'https') ||
       uri.host.isEmpty) {
     return '请输入合法的 http/https 地址';
+  }
+  return null;
+}
+
+/// 校验翻译超时秒数：必须为 [minAiTranslationTimeoutSeconds] 到
+/// [maxAiTranslationTimeoutSeconds] 之间的整数，合法时返回 null。
+String? aiTranslationTimeoutError(String value) {
+  final seconds = int.tryParse(value.trim());
+  if (seconds == null ||
+      seconds < minAiTranslationTimeoutSeconds ||
+      seconds > maxAiTranslationTimeoutSeconds) {
+    return '请输入 $minAiTranslationTimeoutSeconds-'
+        '$maxAiTranslationTimeoutSeconds 的整数秒';
   }
   return null;
 }
