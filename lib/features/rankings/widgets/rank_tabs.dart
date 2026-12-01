@@ -128,10 +128,10 @@ class _RankTabState extends State<RankTab> with AutomaticKeepAliveClientMixin {
   late final PaginationController<MovieSummary> _controller =
       PaginationController(fetch: _fetchPage);
 
-  Future<PagedResult<MovieSummary>> _fetchPage(int page) async {
+  Future<PagedResult<MovieSummary>> _fetchPage(int _) async {
     final service = RankingService.tryCreate();
-    if (service == null) return emptyMoviePage(page: page);
-    return service.getRanking(type: widget.type, period: _period, page: page);
+    if (service == null) return emptyMoviePage();
+    return service.getRanking(type: widget.type, period: _period);
   }
 
   @override

@@ -9,11 +9,6 @@ class RankingService {
   RankingService(this._api);
   final ApiClient _api;
 
-  /// `/api/v1/rankings` 与 `/api/v1/rankings/playback` 不接受 `limit` 参数，
-  /// 服务端按自身默认页大小分页（历史客户端固定传 limit=20）。
-  /// 响应缺少 `total_pages` 时用该值判断「本页是否满页」。
-  static const int defaultRankingPageSize = 20;
-
   /// 从全局 ApiClient 单例创建服务；未初始化（未登录/无连接）时返回 null，
   /// 由调用方按空态处理。
   static RankingService? tryCreate() {
@@ -53,20 +48,19 @@ class RankingService {
     return _parseMoviePage(response.data, fallbackPage: 1);
   }
 
+  /// 综合排行榜（有码/无码/欧美/FC2 的日/周/月榜）。
+  ///
+  /// 该接口是单页榜单：服务端忽略 `page`，重复请求会返回同一批影片，
+  /// 因此不携带页码、只请求一次，并始终按单页处理响应。
   Future<PagedResult<MovieSummary>> getRanking({
     required String type,
     String period = 'daily',
-    int page = 1,
   }) async {
     final response = await _api.get(
       Endpoints.rankings,
-      queryParameters: {'type': type, 'period': period, 'page': page},
+      queryParameters: {'type': type, 'period': period},
     );
-    return _parseMoviePage(
-      response.data,
-      fallbackPage: page,
-      pageSize: defaultRankingPageSize,
-    );
+    return _parseMoviePage(response.data, fallbackPage: 1);
   }
 
   Future<PagedResult<ActorSummary>> getActorRanking({required int type}) async {
@@ -99,14 +93,18 @@ class RankingService {
     ]).map((j) => MovieSummary.fromJson(normalizeMovieSummaryJson(j))).toList();
     // 服务端 current_page 前移时以服务端值为准，避免重复或漏页。
     final currentPage = apiInt(m['current_page'], fallbackPage);
-    // 缺少 total_pages 时按「本页满页则还有下一页」推断（对齐 apiPageResult）；
-    // pageSize 为 null 表示该接口不分页（如无法翻页的播放榜）。
+    // pageSize 为 null 表示该接口不分页（播放榜、综合榜单），
+    // 无论响应是否携带 total_pages 都按单页处理，避免重复请求同一批数据。
+    // 否则缺少 total_pages 时按「本页满页则还有下一页」推断（对齐 apiPageResult）。
     final rawTotalPages = m['total_pages'];
-    final totalPages = rawTotalPages == null
-        ? (pageSize == null
-              ? currentPage
-              : currentPage + (items.length >= pageSize ? 1 : 0))
-        : apiInt(rawTotalPages, currentPage);
+    final int totalPages;
+    if (pageSize == null) {
+      totalPages = currentPage;
+    } else if (rawTotalPages == null) {
+      totalPages = currentPage + (items.length >= pageSize ? 1 : 0);
+    } else {
+      totalPages = apiInt(rawTotalPages, currentPage);
+    }
     return PagedResult(
       items: items,
       currentPage: currentPage,

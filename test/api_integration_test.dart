@@ -215,18 +215,18 @@ void main() {
       );
     });
 
-    test('GET /api/v1/rankings → 带 type/period/page 参数', () async {
+    test('GET /api/v1/rankings → 带 type/period 参数且不传 page', () async {
       ok(adapter, Endpoints.rankings, {
         'movies': [],
-        'current_page': 2,
-        'total_pages': 2,
+        'current_page': 1,
+        'total_pages': 9,
         'total': 0,
       });
-      await svc.getRanking(type: '0', period: 'monthly', page: 2);
+      await svc.getRanking(type: '0', period: 'monthly');
       final q = adapter.requests.last.uri.queryParameters;
       expect(q['type'], '0');
       expect(q['period'], 'monthly');
-      expect(q['page'], '2');
+      expect(q.containsKey('page'), isFalse);
       expect(q.containsKey('limit'), isFalse);
     });
 
