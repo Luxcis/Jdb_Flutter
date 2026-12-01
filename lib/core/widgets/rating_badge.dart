@@ -50,19 +50,26 @@ class RatingBadge extends StatelessWidget {
       // 只朗读一次“第 N 名”，不再额外朗读数字本身。
       excludeSemantics: true,
       child: Container(
-        width: 22,
-        height: 22,
+        // 最小尺寸保持既有视觉；三位数名次由水平内边距撑开，文字单行不换行。
+        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           color: _rankBackground(rank),
           borderRadius: BorderRadius.circular(4),
         ),
-        alignment: Alignment.center,
-        child: Text(
-          '$rank',
-          style: TextStyle(
-            color: _rankForeground(rank),
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            '$rank',
+            maxLines: 1,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _rankForeground(rank),
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),

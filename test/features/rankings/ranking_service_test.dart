@@ -40,7 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('榜单分页推断（响应缺少 total_pages）', () {
+  group('综合榜单单页加载', () {
     late FakeAdapter adapter;
     late RankingService service;
 
@@ -49,44 +49,34 @@ void main() {
       service = RankingService(await _createTestApi(adapter));
     });
 
-    test('满页时 totalPages 为 page + 1，可继续加载第 2 页', () async {
+    test('满页时也只加载一页，不推断下一页', () async {
       _ok(adapter, Endpoints.rankings, {
-        'movies': _movies(1, RankingService.defaultRankingPageSize),
+        'movies': _movies(1, 20),
         'current_page': 1,
       });
 
       final result = await service.getRanking(type: '0');
 
-      expect(result.items, hasLength(RankingService.defaultRankingPageSize));
-      expect(result.currentPage, 1);
-      expect(result.totalPages, 2);
-    });
-
-    test('未满页时判定为末页', () async {
-      _ok(adapter, Endpoints.rankings, {
-        'movies': _movies(1, 7),
-        'current_page': 1,
-      });
-
-      final result = await service.getRanking(type: '0');
-
+      expect(result.items, hasLength(20));
       expect(result.currentPage, 1);
       expect(result.totalPages, 1);
     });
 
-    test('服务端 current_page 前移时按服务端页码推断', () async {
+    test('请求不携带页码', () async {
       _ok(adapter, Endpoints.rankings, {
-        'movies': _movies(51, 70),
-        'current_page': 2,
+        'movies': _movies(1, 3),
+        'current_page': 1,
       });
 
-      final result = await service.getRanking(type: '0', page: 1);
+      await service.getRanking(type: '0', period: 'weekly');
 
-      expect(result.currentPage, 2);
-      expect(result.totalPages, 3);
+      final query = adapter.requests.last.uri.queryParameters;
+      expect(query['type'], '0');
+      expect(query['period'], 'weekly');
+      expect(query.containsKey('page'), isFalse);
     });
 
-    test('响应携带 total_pages 时以其为准', () async {
+    test('响应携带 total_pages 时仍按单页处理', () async {
       _ok(adapter, Endpoints.rankings, {
         'movies': _movies(1, 3),
         'current_page': 1,
@@ -95,18 +85,19 @@ void main() {
 
       final result = await service.getRanking(type: '0');
 
-      expect(result.totalPages, 9);
+      expect(result.currentPage, 1);
+      expect(result.totalPages, 1);
     });
 
-    test('播放榜请求不携带页码，不做满页推断', () async {
+    test('播放榜请求不携带页码，按单页处理', () async {
       _ok(adapter, Endpoints.rankingsPlayback, {
-        'movies': _movies(1, RankingService.defaultRankingPageSize),
+        'movies': _movies(1, 20),
         'current_page': 1,
       });
 
       final result = await service.getPlayback();
 
-      expect(result.items, hasLength(RankingService.defaultRankingPageSize));
+      expect(result.items, hasLength(20));
       expect(result.totalPages, 1);
       expect(
         adapter.requests.last.uri.queryParameters.containsKey('page'),

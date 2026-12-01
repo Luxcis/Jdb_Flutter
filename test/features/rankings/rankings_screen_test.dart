@@ -67,6 +67,7 @@ Future<_RankingFixture> _pumpRankings(
   bool withRouter = false,
   int initialTabIndex = 2,
   List<Map<String, dynamic>>? top250Responses,
+  Map<String, dynamic>? rankingResponse,
 }) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
@@ -111,7 +112,13 @@ Future<_RankingFixture> _pumpRankings(
       },
     });
   }
-  for (final path in [Endpoints.rankingsPlayback, Endpoints.rankings]) {
+  if (rankingResponse != null) {
+    adapter.enqueue(Endpoints.rankings, rankingResponse);
+  }
+  for (final path in [
+    Endpoints.rankingsPlayback,
+    if (rankingResponse == null) Endpoints.rankings,
+  ]) {
     final movieId = switch (path) {
       Endpoints.rankingsPlayback => 'hot-movie',
       _ => 'ranked-movie',
@@ -330,6 +337,44 @@ void main() {
         .where((request) => request.path == Endpoints.rankings)
         .map((request) => request.uri.queryParameters['type']);
     expect(rankingTypes, contains('0'));
+  });
+
+  testWidgets('综合排行榜不分页：滚动到底也不再请求下一页', (tester) async {
+    final fixture = await _pumpRankings(
+      tester,
+      rankingResponse: {
+        'success': 1,
+        'data': {
+          'movies': [
+            for (var index = 1; index <= 20; index++)
+              {
+                'id': 'ranked-$index',
+                'number': 'ABC-$index',
+                'title': 'Ranked Movie $index',
+                'cover_url': 'cover.jpg',
+              },
+          ],
+          'current_page': 1,
+          // 即使响应携带 total_pages，综合榜单也按单页处理。
+          'total_pages': 9,
+        },
+      },
+    );
+    await _pumpRankingFrame(tester);
+    expect(find.text('Ranked Movie 1'), findsOneWidget);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -10000));
+    await _pumpRankingFrame(tester);
+
+    final rankingRequests = fixture.adapter.requests
+        .where((request) => request.path == Endpoints.rankings)
+        .toList();
+    expect(rankingRequests, hasLength(1));
+    expect(
+      rankingRequests.single.uri.queryParameters.containsKey('page'),
+      isFalse,
+    );
+    expect(find.byKey(const Key('movie-grid-loading-more')), findsNothing);
   });
 
   testWidgets('离开已加载 Tab 后返回时保留内容且不重复请求', (tester) async {

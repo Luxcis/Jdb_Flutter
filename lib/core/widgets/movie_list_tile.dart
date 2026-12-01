@@ -18,6 +18,13 @@ class MovieListTile extends StatelessWidget {
   final List<String>? screenshots;
   final VoidCallback? onTap;
 
+  /// 与 `MovieCard` 一致：小封面优先，缺失时回退大封面。
+  String get _coverImageUrl {
+    final thumbUrl = movie.thumbUrl;
+    if (thumbUrl != null && thumbUrl.isNotEmpty) return thumbUrl;
+    return movie.coverUrl;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -36,7 +43,7 @@ class MovieListTile extends StatelessWidget {
                     width: 80,
                     height: 100,
                     child: MovieCoverImage(
-                      movie.coverUrl,
+                      _coverImageUrl,
                       variant: MovieImageVariant.thumbnail,
                       semanticLabel: movie.title,
                       memCacheWidth: 180,
