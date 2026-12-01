@@ -80,4 +80,43 @@ void main() {
 
     semantics.dispose();
   });
+
+  testWidgets('三位数名次单行完整显示且不超出徽章边界', (tester) async {
+    for (final rank in const [100, 101, 250]) {
+      await pumpBadge(tester, rank);
+
+      final label = find.text('$rank');
+      final text = tester.widget<Text>(label);
+      final badgeRect = tester.getRect(find.byType(RatingBadge));
+      final textRect = tester.getRect(label);
+
+      expect(text.maxLines, 1, reason: '第 $rank 名');
+      expect(text.softWrap, isFalse, reason: '第 $rank 名');
+      expect(
+        textRect.width,
+        lessThanOrEqualTo(badgeRect.width),
+        reason: '第 $rank 名文字宽度超出徽章',
+      );
+      expect(
+        textRect.height,
+        lessThanOrEqualTo(badgeRect.height),
+        reason: '第 $rank 名文字发生换行',
+      );
+      expect(textRect.left, greaterThanOrEqualTo(badgeRect.left - 0.01));
+      expect(textRect.top, greaterThanOrEqualTo(badgeRect.top - 0.01));
+      expect(textRect.right, lessThanOrEqualTo(badgeRect.right + 0.01));
+      expect(textRect.bottom, lessThanOrEqualTo(badgeRect.bottom + 0.01));
+      expect(tester.takeException(), isNull, reason: '第 $rank 名');
+    }
+  });
+
+  testWidgets('一两位名次徽章不小于 22×22', (tester) async {
+    for (final rank in const [1, 12]) {
+      await pumpBadge(tester, rank);
+
+      final size = tester.getSize(find.byType(RatingBadge));
+      expect(size.width, greaterThanOrEqualTo(22), reason: '第 $rank 名');
+      expect(size.height, greaterThanOrEqualTo(22), reason: '第 $rank 名');
+    }
+  });
 }

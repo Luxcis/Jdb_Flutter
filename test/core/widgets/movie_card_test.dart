@@ -227,5 +227,49 @@ void main() {
       await tester.pump();
       expect(find.byType(CachedImage), findsOneWidget);
     });
+
+    testWidgets('封面优先使用小封面 thumb_url', (tester) async {
+      final movie = MovieSummary.fromJson({
+        'id': '1',
+        'number': 'SSIS-001',
+        'title': '测试影片',
+        'cover_url': 'covers/cover.jpg',
+        'thumb_url': 'thumbs/thumb.jpg',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: MovieListTile(movie: movie)),
+        ),
+      );
+
+      final image = tester.widget<CachedNetworkImage>(
+        find.byType(CachedNetworkImage),
+      );
+      expect(image.imageUrl, endsWith('thumbs/thumb.jpg'));
+    });
+
+    testWidgets('小封面缺失时回退大封面 cover_url', (tester) async {
+      for (final thumbUrl in [null, '']) {
+        final movie = MovieSummary.fromJson({
+          'id': '1',
+          'number': 'SSIS-001',
+          'title': '测试影片',
+          'cover_url': 'covers/cover.jpg',
+          'thumb_url': thumbUrl,
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: MovieListTile(movie: movie)),
+          ),
+        );
+
+        final image = tester.widget<CachedNetworkImage>(
+          find.byType(CachedNetworkImage),
+        );
+        expect(image.imageUrl, endsWith('covers/cover.jpg'));
+      }
+    });
   });
 }
