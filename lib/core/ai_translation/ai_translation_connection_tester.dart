@@ -53,8 +53,10 @@ class AiTranslationConnectionTester {
     required String endpoint,
     required String apiKey,
     required String model,
+    Duration? timeout,
   }) async {
     final key = apiKey.trim();
+    final effectiveTimeout = timeout ?? _timeout;
     final client = _client ?? http.Client();
     try {
       final request = _buildRequest(
@@ -66,12 +68,12 @@ class AiTranslationConnectionTester {
       final response = await client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(_timeout);
+          .timeout(effectiveTimeout);
       return _describe(protocol, response, key);
     } on TimeoutException {
       return AiTranslationTestResult.failure(
         AiTranslationTestStatus.timeout,
-        '测试超时（${_timeout.inSeconds} 秒）',
+        '测试超时（${effectiveTimeout.inSeconds} 秒）',
       );
     } catch (_) {
       return const AiTranslationTestResult.failure(

@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings.dart';
 import 'package:jade/core/ai_translation/ai_translation_connection_tester.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 
-/// AI 翻译二级设置页：协议选择 + 接口/密钥/模型/提示词 + 测试连接与保存。
+/// AI 翻译二级设置页：协议选择 + 接口/密钥/模型/超时/提示词 + 测试连接与保存。
 class AiTranslationSettingsScreen extends StatefulWidget {
   const AiTranslationSettingsScreen({
     super.key,
@@ -30,6 +31,7 @@ class _AiTranslationSettingsScreenState
   final _endpointController = TextEditingController();
   final _apiKeyController = TextEditingController();
   final _modelController = TextEditingController();
+  final _timeoutController = TextEditingController();
   final _promptController = TextEditingController();
 
   AiTranslationSettingsStore? _store;
@@ -43,6 +45,7 @@ class _AiTranslationSettingsScreenState
   var _dirty = false;
   var _allowPop = false;
   String? _endpointError;
+  String? _timeoutError;
   AiTranslationTestResult? _testResult;
 
   @override
@@ -53,6 +56,7 @@ class _AiTranslationSettingsScreenState
       _endpointController,
       _apiKeyController,
       _modelController,
+      _timeoutController,
       _promptController,
     ]) {
       controller.addListener(_onFieldChanged);
@@ -66,6 +70,7 @@ class _AiTranslationSettingsScreenState
       _endpointController,
       _apiKeyController,
       _modelController,
+      _timeoutController,
       _promptController,
     ]) {
       controller.dispose();
@@ -73,12 +78,17 @@ class _AiTranslationSettingsScreenState
     super.dispose();
   }
 
+  /// 当前输入的超时秒数；为空或非法时按 0 处理，仅用于未保存修改判定。
+  int get _timeoutSecondsInput =>
+      int.tryParse(_timeoutController.text.trim()) ?? 0;
+
   AiTranslationSettings get _currentSettings => AiTranslationSettings(
     protocol: _protocol,
     endpoint: _endpointController.text,
     apiKey: _apiKeyController.text,
     model: _modelController.text,
     prompt: _promptController.text,
+    timeoutSeconds: _timeoutSecondsInput,
   );
 
   bool get _canTest =>
@@ -105,11 +115,13 @@ class _AiTranslationSettingsScreenState
     _endpointController.text = settings.endpoint;
     _apiKeyController.text = settings.apiKey;
     _modelController.text = settings.model;
+    _timeoutController.text = settings.timeoutSeconds.toString();
     _promptController.text = settings.prompt;
     setState(() {
       _loading = false;
       _dirty = false;
       _endpointError = null;
+      _timeoutError = null;
     });
   }
 
@@ -118,6 +130,7 @@ class _AiTranslationSettingsScreenState
     final dirty = _currentSettings != _initial;
     setState(() {
       if (_endpointError != null) _endpointError = null;
+      if (_timeoutError != null) _timeoutError = null;
       _dirty = dirty;
     });
   }
@@ -132,13 +145,18 @@ class _AiTranslationSettingsScreenState
 
   Future<void> _save() async {
     if (_saving) return;
-    final error = aiTranslationEndpointError(_endpointController.text);
-    if (error != null) {
-      setState(() => _endpointError = error);
+    final endpointError = aiTranslationEndpointError(_endpointController.text);
+    final timeoutError = aiTranslationTimeoutError(_timeoutController.text);
+    if (endpointError != null || timeoutError != null) {
+      setState(() {
+        _endpointError = endpointError;
+        _timeoutError = timeoutError;
+      });
       return;
     }
     setState(() {
       _endpointError = null;
+      _timeoutError = null;
       _saving = true;
     });
     try {
@@ -174,12 +192,24 @@ class _AiTranslationSettingsScreenState
       endpoint: _endpointController.text,
       apiKey: _apiKeyController.text,
       model: _modelController.text,
+      timeout: _requestTimeout,
     );
     if (!mounted) return;
     setState(() {
       _testing = false;
       _testResult = result;
     });
+  }
+
+  /// 测试连接使用的超时：输入合法时取输入值，否则回退默认值。
+  Duration get _requestTimeout {
+    final seconds = int.tryParse(_timeoutController.text.trim());
+    if (seconds == null ||
+        seconds < minAiTranslationTimeoutSeconds ||
+        seconds > maxAiTranslationTimeoutSeconds) {
+      return const Duration(seconds: defaultAiTranslationTimeoutSeconds);
+    }
+    return Duration(seconds: seconds);
   }
 
   /// 保存成功或确认放弃修改后退出：先解除未保存拦截，再在下一帧 pop，
@@ -288,6 +318,23 @@ class _AiTranslationSettingsScreenState
                         hintText:
                             '如 deepseek-chat、claude-3-5-sonnet、gemini-1.5-flash',
                         border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('ai-translation-timeout'),
+                      controller: _timeoutController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: '超时（秒）',
+                        hintText: '$defaultAiTranslationTimeoutSeconds',
+                        helperText:
+                            '翻译请求最长等待时长，'
+                            '范围 $minAiTranslationTimeoutSeconds-'
+                            '$maxAiTranslationTimeoutSeconds 秒',
+                        errorText: _timeoutError,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
