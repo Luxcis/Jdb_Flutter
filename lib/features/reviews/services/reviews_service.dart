@@ -41,4 +41,21 @@ class ReviewsService {
       total: items.length,
     );
   }
+
+  /// 随机短评：`GET /api/v1/reviews/discover` 无查询参数、无分页，
+  /// 一次响应即完整一批（服务端固定 20 条）。
+  ///
+  /// 接口需要登录；未登录时服务端必然返回鉴权错误，此时抑制全局登出与
+  /// 登录页跳转，错误交由本页展示，保持与其他 Tab 一致的匿名浏览。
+  Future<List<Review>> getDiscoverReviews() async {
+    final response = await _api.get(
+      Endpoints.reviewsDiscover,
+      suppressGlobalAuthError: !_api.isAuthenticated,
+    );
+    return apiList(response.data, const [
+      'reviews',
+      'items',
+      'data',
+    ]).map(normalizeReviewJson).map(Review.fromJson).toList(growable: false);
+  }
 }

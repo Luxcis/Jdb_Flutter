@@ -68,6 +68,8 @@ class Endpoints {
 
   // ── 评论 ──
   static const String reviewsHotly = '/api/v1/reviews/hotly';
+  // 随机短评：无查询参数、无分页，单次返回固定一批。
+  static const String reviewsDiscover = '/api/v1/reviews/discover';
   static const String reviewLike =
       '/api/v1/movies/{movie_id}/reviews/{review_id}/like';
 

@@ -15,10 +15,18 @@ abstract class TokenProvider {
 }
 
 class ApiClient {
-  ApiClient._({required this.dio, required this.domainManager});
+  ApiClient._({
+    required this.dio,
+    required this.domainManager,
+    TokenProvider? tokenProvider,
+  }) : _tokenProvider = tokenProvider;
 
   late final Dio dio;
   final DomainManager domainManager;
+  final TokenProvider? _tokenProvider;
+
+  /// 当前是否携带可用 token；匿名请求据此决定是否抑制全局鉴权错误处理。
+  bool get isAuthenticated => _tokenProvider?.token?.isNotEmpty ?? false;
 
   static ApiClient? _instance;
   static ApiClient get instance => _instance!;
@@ -44,13 +52,27 @@ class ApiClient {
       ResponseInterceptor(onAuthError: onAuthError),
       DomainSwitchInterceptor(domainManager: dm, dio: dio),
     ]);
-    final client = ApiClient._(dio: dio, domainManager: dm);
+    final client = ApiClient._(
+      dio: dio,
+      domainManager: dm,
+      tokenProvider: tokenProvider,
+    );
     _instance = client;
     return client;
   }
 
-  Future<Response> get(String path, {Map<String, dynamic>? queryParameters}) {
-    return dio.get(path, queryParameters: queryParameters);
+  Future<Response> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    bool suppressGlobalAuthError = false,
+  }) {
+    return dio.get(
+      path,
+      queryParameters: queryParameters,
+      options: suppressGlobalAuthError
+          ? AuthRequestContext.suppressGlobalAuthErrorOptions()
+          : null,
+    );
   }
 
   Future<Response> getWithCandidateToken(
@@ -94,5 +116,6 @@ class ApiClient {
   factory ApiClient.forTest({
     required Dio dio,
     required DomainManager domainManager,
+    TokenProvider? tokenProvider,
   }) = ApiClient._;
 }
