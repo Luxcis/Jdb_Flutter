@@ -26,6 +26,12 @@ class TofuScroll extends StatelessWidget {
       color: Colors.lightBlue,
     ),
     TofuItem(
+      label: '随便看',
+      icon: Icons.casino,
+      route: '/lucky-movies',
+      color: Colors.purpleAccent,
+    ),
+    TofuItem(
       label: 'AV资讯',
       icon: Icons.article,
       route: '/articles',

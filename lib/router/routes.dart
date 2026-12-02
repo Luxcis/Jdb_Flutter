@@ -27,6 +27,7 @@ class AppRoutes {
   static const String directors = '/directors';
   static const String commonList = '/common-list';
   static const String latestMovies = '/latest-movies';
+  static const String luckyMovies = '/lucky-movies';
 
   static String moviePreviewLocation(String movieId) =>
       '/movie/${Uri.encodeComponent(movieId)}/preview';

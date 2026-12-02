@@ -41,6 +41,8 @@ class Endpoints {
   static const String moviesRecommendPeriods =
       '/api/v1/movies/recommend_periods';
   static const String moviesTop = '/api/v1/movies/top';
+  // 随便看：无查询参数、无分页，单次返回固定一批随机影片。
+  static const String moviesLucky = '/api/v1/movies/lucky';
   static const String moviesMayAlsoLike = '/api/v1/movies/may_also_like';
   static const String moviesTags = '/api/v1/movies/tags';
 

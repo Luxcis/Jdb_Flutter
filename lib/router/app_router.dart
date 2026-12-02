@@ -262,6 +262,13 @@ class AppRouter {
       },
     ),
     GoRoute(
+      path: AppRoutes.luckyMovies,
+      builder: (c, s) => _AuthGuard(
+        route: AppRoutes.luckyMovies,
+        child: const LuckyMoviesScreen(),
+      ),
+    ),
+    GoRoute(
       path: AppRoutes.profileWantWatch,
       builder: (c, s) => _AuthGuard(
         route: AppRoutes.profileWantWatch,
