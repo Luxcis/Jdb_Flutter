@@ -269,7 +269,7 @@ void main() {
     expect(find.byKey(const Key('reviews-refreshing')), findsNothing);
   });
 
-  testWidgets('未登录不显示登录引导，discover 鉴权失败按错误 UI 处理', (tester) async {
+  testWidgets('未登录切换随机时鉴权失败触发全局鉴权处理', (tester) async {
     var authErrorCount = 0;
     final adapter = await _pumpReviews(
       tester,
@@ -291,10 +291,9 @@ void main() {
     );
 
     expect(_requestsTo(adapter, Endpoints.reviewsDiscover), hasLength(1));
-    expect(authErrorCount, 0);
+    expect(authErrorCount, 1);
     expect(find.text('去登录'), findsNothing);
     expect(find.text('登录后查看随机短评'), findsNothing);
-    expect(find.text('请登录帐号'), findsOneWidget);
   });
 
   testWidgets('随机 Tab 下拉刷新整批替换并显示顶部指示器', (tester) async {

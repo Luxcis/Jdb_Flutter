@@ -30,9 +30,10 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, AppRoutes.startup);
   });
 
-  testWidgets('未登录访问 protectedRoutes 重定向到 /login', (tester) async {
+  testWidgets('未登录访问需要登录的页面不被路由拦截', (tester) async {
     final auth = await createAuth(false);
     final router = AppRouter.build(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthProvider>.value(
         value: auth,
@@ -44,9 +45,25 @@ void main() {
     router.go(AppRoutes.profileWantWatch);
     await tester.pump(const Duration(milliseconds: 100));
 
-    final loc = router.state.uri.toString();
-    expect(loc, contains('/login'));
-    expect(loc, contains('from='));
+    expect(router.state.matchedLocation, AppRoutes.profileWantWatch);
+  });
+
+  testWidgets('未登录访问随便看不会被路由拦截', (tester) async {
+    final auth = await createAuth(false);
+    final router = AppRouter.build(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    router.go(AppRoutes.luckyMovies);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(router.state.matchedLocation, AppRoutes.luckyMovies);
   });
 
   testWidgets('已登录访问 /login 重定向到 /home', (tester) async {
@@ -66,9 +83,10 @@ void main() {
     expect(router.state.matchedLocation, AppRoutes.home);
   });
 
-  testWidgets('已登录访问 protectedRoutes 正常放行', (tester) async {
+  testWidgets('已登录访问需要登录的页面正常放行', (tester) async {
     final auth = await createAuth(true);
     final router = AppRouter.build(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthProvider>.value(
         value: auth,
@@ -180,7 +198,7 @@ void main() {
     expect(router.state.matchedLocation, AppRoutes.home);
   });
 
-  testWidgets('登出后受保护页被 redirect 替换为登录页', (tester) async {
+  testWidgets('登出后路由不强制跳转登录页', (tester) async {
     final auth = await createAuth(true);
     final router = AppRouter.build(initialLocation: AppRoutes.home);
     addTearDown(router.dispose);
@@ -199,14 +217,11 @@ void main() {
     await auth.logout();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(router.state.matchedLocation, AppRoutes.login);
-    expect(
-      router.state.uri.queryParameters['from'],
-      AppRoutes.profileWantWatch,
-    );
+    // 页面可达性不拦截；登录跳转只由后续接口鉴权错误触发。
+    expect(router.state.matchedLocation, AppRoutes.profileWantWatch);
   });
 
-  testWidgets('全局认证失效用 go 清理受保护页导航栈', (tester) async {
+  testWidgets('全局认证失效用 push 打开登录页并保留来源页', (tester) async {
     final auth = await createAuth(true);
     final router = AppRouter.build(initialLocation: AppRoutes.home);
     addTearDown(router.dispose);
@@ -230,7 +245,12 @@ void main() {
       router.state.uri.queryParameters['from'],
       AppRoutes.profileWantWatch,
     );
-    expect(router.canPop(), isFalse);
+    expect(router.canPop(), isTrue);
+
+    router.pop();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(router.state.matchedLocation, AppRoutes.profileWantWatch);
   });
 
   testWidgets('全局认证失效从当前页面跳转登录并携带 from', (tester) async {

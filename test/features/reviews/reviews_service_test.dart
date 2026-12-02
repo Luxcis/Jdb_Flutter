@@ -15,27 +15,13 @@ class _Fixture {
   final ReviewsService service;
 }
 
-class _TokenProvider implements TokenProvider {
-  const _TokenProvider(this.token);
-
-  @override
-  final String? token;
-}
-
-Future<_Fixture> _createFixture({
-  bool authenticated = false,
-  void Function()? onAuthError,
-}) async {
+Future<_Fixture> _createFixture({void Function()? onAuthError}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final dm = await DomainManager.load(prefs);
   final dio = Dio(BaseOptions(baseUrl: 'https://jdforrepam.com'));
   dio.interceptors.add(ResponseInterceptor(onAuthError: onAuthError ?? () {}));
-  final api = ApiClient.forTest(
-    dio: dio,
-    domainManager: dm,
-    tokenProvider: _TokenProvider(authenticated ? 'token' : null),
-  );
+  final api = ApiClient.forTest(dio: dio, domainManager: dm);
   final adapter = FakeAdapter();
   dio.httpClientAdapter = adapter;
   return _Fixture(adapter: adapter, service: ReviewsService(api));
@@ -188,28 +174,9 @@ void main() {
     expect(fixture.service.getDiscoverReviews(), throwsA(isA<DioException>()));
   });
 
-  test('未登录 discover 鉴权失败不触发全局鉴权处理', () async {
+  test('discover 鉴权失败统一触发全局鉴权处理', () async {
     var authErrorCount = 0;
     final fixture = await _createFixture(onAuthError: () => authErrorCount++);
-    fixture.adapter.enqueue(Endpoints.reviewsDiscover, {
-      'success': 0,
-      'action': 'JWTVerificationError',
-      'message': '请登录帐号',
-    });
-
-    await expectLater(
-      fixture.service.getDiscoverReviews(),
-      throwsA(isA<DioException>()),
-    );
-    expect(authErrorCount, 0);
-  });
-
-  test('已登录 discover 鉴权失败仍触发全局鉴权处理', () async {
-    var authErrorCount = 0;
-    final fixture = await _createFixture(
-      authenticated: true,
-      onAuthError: () => authErrorCount++,
-    );
     fixture.adapter.enqueue(Endpoints.reviewsDiscover, {
       'success': 0,
       'action': 'JWTVerificationError',

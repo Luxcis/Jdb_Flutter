@@ -3,11 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:jade/core/models/review.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/review_api.dart';
-import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/core/widgets/review/expandable_review_content.dart';
 import 'package:jade/core/widgets/review/review_tile_content.dart';
 import 'package:jade/core/widgets/star_rating.dart';
-import 'package:provider/provider.dart';
 
 /// 短评卡片：评价内容上方展示影片信息区（数据驱动，仅评论携带影片信息时渲染）。
 class ReviewTile extends StatefulWidget {
@@ -48,23 +46,6 @@ class _ReviewTileState extends State<ReviewTile> {
     }
     if (_liked || _liking) return;
 
-    AuthProvider? auth;
-    try {
-      auth = context.read<AuthProvider>();
-    } on ProviderNotFoundException {
-      auth = null;
-    }
-    if (auth == null || !auth.isLogged) {
-      _showSnackBar(
-        '请先登录',
-        actionLabel: '去登录',
-        onAction: () {
-          context.push('/login');
-        },
-      );
-      return;
-    }
-
     final api = ApiClient.instanceOrNull;
     if (api == null) {
       _showSnackBar('点赞失败，请重试');
@@ -88,19 +69,10 @@ class _ReviewTileState extends State<ReviewTile> {
     }
   }
 
-  void _showSnackBar(
-    String message, {
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: actionLabel == null
-            ? null
-            : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
-      ),
-    );
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

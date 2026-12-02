@@ -510,7 +510,7 @@ void main() {
     expect(tester.widget<RatingBadge>(find.byType(RatingBadge)).rank, 51);
   });
 
-  testWidgets('Top250 未登录时不请求且登录后自动加载', (tester) async {
+  testWidgets('Top250 未登录进入直接请求并展示列表', (tester) async {
     final fixture = await _pumpRankings(
       tester,
       loggedIn: false,
@@ -522,20 +522,10 @@ void main() {
       fixture.adapter.requests.where(
         (request) => request.path == Endpoints.moviesTop,
       ),
-      isEmpty,
-    );
-
-    await fixture.auth.login(token: 'token', user: {'id': 1});
-    await tester.pump();
-    await _pumpRankingFrame(tester);
-
-    expect(
-      fixture.adapter.requests.where(
-        (request) => request.path == Endpoints.moviesTop,
-      ),
       hasLength(1),
     );
     expect(find.text('Ranked Movie'), findsOneWidget);
+    expect(find.text('登录后查看 Top250 排行榜'), findsNothing);
   });
 
   testWidgets('Top250 滚动接近底部后按排名追加下一批', (tester) async {

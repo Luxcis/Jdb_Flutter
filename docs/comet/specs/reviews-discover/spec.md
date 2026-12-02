@@ -1,6 +1,6 @@
 # Capability: reviews-discover（看短评·随机 Tab）
 
-本能力描述「看短评」页面（`ReviewsScreen`）首位新增的「随机」Tab：页面默认选中「最新」，用户切换到「随机」时请求随机短评接口（服务端可能要求登录），一次获取一整批（服务端固定 20 条）并以现有短评卡片列表呈现；同时保持其余 6 个热门短评周期 Tab 的现有行为不变。文案中文硬编码，Material 3，遵循项目 RULES。
+本能力描述「看短评」页面（`ReviewsScreen`）首位的「随机」Tab：页面默认选中「最新」，用户切换到「随机」时请求随机短评接口（服务端要求登录），一次获取一整批（服务端固定 20 条）并以现有短评卡片列表呈现；同时保持其余 6 个热门短评周期 Tab 的现有行为不变。文案中文硬编码，Material 3，遵循项目 RULES。
 
 ## Tab 结构与默认选中
 
@@ -17,7 +17,7 @@ Then 顶部 Tab 依次显示「随机、最新、上周热评、月度热评、�
 And 默认选中「最新」
 And 「随机」位于第一位但不发起 discover 请求
 
-验收：A1
+验收：A11
 
 ## 随机短评请求契约
 
@@ -36,7 +36,7 @@ Then 自动发起一次 `GET /api/v1/reviews/discover`
 And 该请求不携带任何查询参数
 And 响应中的短评以短评卡片列表展示
 
-验收：A2
+验收：A11
 
 ### Scenario: 滚动到底不请求下一页
 
@@ -45,25 +45,24 @@ When 用户滚动到列表底部
 Then 不发起任何分页请求
 And 不追加重复内容
 
-验收：A2
+验收：A11
 
-## 匿名访问与鉴权错误
+## 鉴权与匿名浏览
 
-- 「随机」Tab 与其余周期 Tab 一致保持匿名浏览：不显示登录引导卡、不跳转登录页、`/reviews` 路由不添加登录守卫。
-- 未登录/无 token 时同样直接发起 `GET /api/v1/reviews/discover`；若服务端返回鉴权错误（`JWTVerificationError` 等），按现有统一错误 UI 展示（`ErrorRetryWidget` + 统一中文文案）并可重试，不额外增加登录提示或自动跳转。
-- 未登录时该请求抑制全局鉴权错误处理（不触发全局登出与登录页跳转），使看短评页保持匿名可浏览；已登录时鉴权失败仍走全局会话失效处理。
+- 「随机」Tab 不显示登录引导卡、不自行判断登录态；`/reviews` 路由不添加登录守卫，其余周期 Tab 保持匿名可浏览。
+- 未登录/无 token 时同样直接发起 `GET /api/v1/reviews/discover`；若服务端返回鉴权错误（`JWTVerificationError` 等），由统一鉴权（auth-login-guard）自动清除登录态并跳转登录页，请求不再抑制全局鉴权处理。
+- 已登录时鉴权失败走同一全局会话失效处理。
 - 已登录与未登录使用相同的加载、刷新与错误状态逻辑，仅由接口结果决定展示。
 
-### Scenario: 未登录保持匿名浏览
+### Scenario: 未登录切换随机 Tab 鉴权失败自动跳转
 
 Given 应用处于未登录状态
-When 用户打开「看短评」页面
-Then 「随机」Tab 不显示登录引导、不跳转登录页
-And 直接发起 `GET /api/v1/reviews/discover` 请求
-And 若服务端返回鉴权错误，则显示统一错误提示与重试入口
-And 用户仍可切换到其他周期 Tab 匿名浏览热门短评
+When 用户切换到「随机」Tab 且服务端返回鉴权错误
+Then 不显示登录引导卡
+And 由统一鉴权自动跳转登录页，from 为当前页面
+And 其余周期 Tab 仍可匿名浏览
 
-验收：A4
+验收：A5
 
 ## 列表状态与刷新
 
@@ -73,7 +72,7 @@ And 用户仍可切换到其他周期 Tab 匿名浏览热门短评
 - 请求成功且有条目：使用与热门短评一致的 `ListView.separated` 渲染：`ReviewTile` 卡片、16 水平缩进的 `Divider` 分隔线、`AlwaysScrollableScrollPhysics`。
 - 下拉刷新：重新请求整批随机短评并整体替换当前列表；刷新过程中保留现有列表，并在列表顶部显示 `LinearProgressIndicator`（key `reviews-refreshing`）。
 - 刷新失败且已有数据：保留现有列表，底部显示「加载失败，点击重试」入口；再次触发时按整体替换处理，不追加重复条目。
-- 条目展示复用 `ReviewTile` 既有能力（影片信息区、点赞等），不修改其行为。
+- 条目展示复用 `ReviewTile` 既有能力（影片信息区、点赞等）。
 
 ### Scenario: 下拉刷新整批替换
 
@@ -83,7 +82,7 @@ Then 重新发起一次 `GET /api/v1/reviews/discover`（仍无查询参数）
 And 刷新过程中保留现有列表并显示顶部进度条
 And 成功后列表整体替换为新一批短评
 
-验收：A3
+验收：A11
 
 ### Scenario: 首次加载失败可重试
 
@@ -92,14 +91,14 @@ Then 显示错误提示与重试入口
 When 用户点击重试
 Then 重新发起请求
 
-验收：A3
+验收：A11
 
 ### Scenario: 空结果展示空状态
 
 Given 随机短评接口成功返回空数组
 Then 「随机」Tab 显示「暂无短评」空状态
 
-验收：A6
+验收：A11
 
 ## 周期 Tab 回归
 
@@ -113,7 +112,7 @@ Given 用户切换到任一周热评周期 Tab
 Then 请求路径与 `period/page/limit` 参数与改动前一致
 And 分页、下拉刷新、错误重试、空状态与未登录浏览行为与改动前一致
 
-验收：A5
+验收：A11
 
 ## 切换保活
 
@@ -126,17 +125,17 @@ When 用户切换到「最新」Tab 后再切回「随机」
 Then 不发起新的 `GET /api/v1/reviews/discover` 请求
 And 原有短评列表保持展示
 
-验收：A6
+验收：A11
 
 ## 测试与静态检查
 
-- 服务单测：discover 请求方法/路径正确，`queryParameters` 为空；解析 `reviews` 集合（含 `movie` 字段）并兼容 `items`/`data` 数组键；请求错误向上抛出。
-- 页面测试：Tab 顺序与默认选中「最新」；默认请求 latest 且不提前请求 discover；切换到随机后请求 discover 且无查询参数；未登录不显示登录引导、直接匿名请求并按错误 UI 处理；其他 Tab 匿名可用；下拉刷新整批替换与顶部进度条；滚动到底无分页请求；切换 Tab 保活；空状态。
+- 服务单测：discover 请求方法/路径正确，`queryParameters` 为空；解析 `reviews` 集合（含 `movie` 字段）并兼容 `items`/`data` 数组键；请求错误向上抛出；未登录时鉴权错误触发全局处理（不再有匿名抑制）。
+- 页面测试：Tab 顺序与默认选中「最新」；默认请求 latest 且不提前请求 discover；切换到随机后请求 discover 且无查询参数；未登录切换随机时鉴权错误触发全局处理；其他 Tab 匿名可用；下拉刷新整批替换与顶部进度条；滚动到底无分页请求；切换 Tab 保活；空状态。
 - `flutter analyze --no-pub` 零告警；`dart format --output=none --set-exit-if-changed lib test` 通过；相关测试文件全部通过。
 
 ### Scenario: 相关检查通过
 
-Given 完成随机 Tab 实现与测试
+Given 完成随机 Tab 鉴权行为调整与测试
 When 运行 `flutter analyze --no-pub`、`dart format --output=none --set-exit-if-changed lib test` 与 reviews 相关测试
 Then analyze 零告警、format 无差异、全部测试通过
 

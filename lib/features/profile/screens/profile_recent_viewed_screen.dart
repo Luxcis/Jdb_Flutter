@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
-import 'package:jade/core/providers/auth_provider.dart';
-import 'package:jade/core/widgets/login_guide_card.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/core/widgets/pagination_controller.dart';
 import 'package:jade/features/profile/services/recent_viewed_service.dart';
-import 'package:provider/provider.dart';
 
 /// 展示当前用户近期浏览影片的页面。
 ///
 /// 三列 `MovieCard` 宫格，自动分页加载；AppBar 右侧删除按钮可清空全部记录。
 /// 可通过 [dataSource] 注入数据源以复用页面或替换默认 API 实现。
+/// 页面不判断登录态：未登录进入同样直接请求，鉴权错误由统一鉴权跳转登录页。
 class ProfileRecentViewedScreen extends StatefulWidget {
   /// 创建使用可选 [dataSource] 的近期浏览页面。
   const ProfileRecentViewedScreen({super.key, this.dataSource});
@@ -28,32 +26,17 @@ class ProfileRecentViewedScreen extends StatefulWidget {
 class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
   late final RecentViewedDataSource _dataSource;
   late final PaginationController<MovieSummary> _controller;
-  var _wasLoggedIn = false;
 
   @override
   void initState() {
     super.initState();
     _dataSource = widget.dataSource ?? recentViewedDataSource();
-    // 首次加载由 didChangeDependencies 触发（登录态就绪后），
-    // 避免与 initState 的 fetch 叠加导致重复请求。
     _controller = PaginationController(fetch: _fetchPage);
+    _controller.fetchMore();
   }
 
   Future<PagedResult<MovieSummary>> _fetchPage(int page) =>
       _dataSource.getRecentViewed(page: page);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isLogged = context.watch<AuthProvider>().isLogged;
-    if (isLogged && !_wasLoggedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !context.read<AuthProvider>().isLogged) return;
-        _controller.reloadWith(_fetchPage);
-      });
-    }
-    _wasLoggedIn = isLogged;
-  }
 
   @override
   void dispose() {
@@ -86,7 +69,6 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLogged = context.watch<AuthProvider>().isLogged;
     return Scaffold(
       appBar: AppBar(
         title: const Text('近期浏览'),
@@ -98,12 +80,7 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
           ),
         ],
       ),
-      body: isLogged
-          ? MovieGridView(controller: _controller)
-          : const LoginGuideCard(
-              message: '登录后查看近期浏览',
-              loginPath: '/profile/recent',
-            ),
+      body: MovieGridView(controller: _controller),
     );
   }
 }

@@ -336,28 +336,40 @@ void main() {
     expect(find.text('展开'), findsOneWidget);
   });
 
-  testWidgets('未登录点击点赞提示登录且不发请求', (tester) async {
+  testWidgets('未登录点赞不再前置拦截，直接发起请求', (tester) async {
     final auth = await _loggedOutAuth();
     final adapter = await _setupFakeApi();
+    adapter.enqueue('/api/v1/movies/m1/reviews/r1/like', {
+      'success': 1,
+      'data': null,
+    });
     await tester.pumpWidget(
       _wrapWithAuth(ReviewTile(review: _review(movie: _movie)), auth),
     );
 
+    expect(find.text('请先登录'), findsNothing);
     await tester.tap(find.byKey(const Key('review-like-button')));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('请先登录'), findsOneWidget);
-    expect(find.text('去登录'), findsOneWidget);
-    expect(adapter.requests, isEmpty);
+    expect(find.text('18'), findsOneWidget);
+    expect(adapter.requests, hasLength(1));
   });
 
-  testWidgets('无 Provider 包裹点击点赞按未登录处理不崩溃', (tester) async {
+  testWidgets('无 Provider 包裹点击点赞可正常请求不崩溃', (tester) async {
+    final adapter = await _setupFakeApi();
+    adapter.enqueue('/api/v1/movies/m1/reviews/r1/like', {
+      'success': 1,
+      'data': null,
+    });
     await tester.pumpWidget(_wrap(ReviewTile(review: _review(movie: _movie))));
 
     await tester.tap(find.byKey(const Key('review-like-button')));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('请先登录'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(find.text('18'), findsOneWidget);
   });
 
   testWidgets('已登录点赞成功数字加一且图标变实心', (tester) async {

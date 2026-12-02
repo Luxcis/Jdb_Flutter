@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
-import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
-import 'package:jade/core/widgets/login_guide_card.dart';
 import 'package:jade/core/widgets/movie_list_tile.dart';
 import 'package:jade/core/widgets/pagination_controller.dart';
 import 'package:jade/features/rankings/models/top250_filter.dart';
 import 'package:jade/features/rankings/services/ranking_service.dart';
 import 'package:jade/features/rankings/widgets/rank_tabs.dart';
-import 'package:provider/provider.dart';
 
-/// Top250 排行榜 Tab：需登录，含筛选、下拉刷新与无限滚动。
+/// Top250 排行榜 Tab：含筛选、下拉刷新与无限滚动。
+///
+/// 登录态不在此判断：未登录进入时直接请求，接口鉴权错误由统一鉴权
+/// 自动跳转登录页。
 class Top250Tab extends StatefulWidget {
   const Top250Tab({super.key, required this.filter});
 
@@ -28,9 +28,14 @@ class _Top250TabState extends State<Top250Tab>
   static const _pageSize = 50;
   static const _maxRank = 250;
 
-  var _wasLoggedIn = false;
   late final PaginationController<MovieSummary> _controller =
       PaginationController(fetch: _fetchPage);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.fetchMore();
+  }
 
   Future<PagedResult<MovieSummary>> _fetchPage(int page) async {
     final service = RankingService.tryCreate();
@@ -57,19 +62,6 @@ class _Top250TabState extends State<Top250Tab>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isLoggedIn = context.watch<AuthProvider>().isLogged;
-    if (isLoggedIn && !_wasLoggedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !context.read<AuthProvider>().isLogged) return;
-        _controller.reloadWith(_fetchPage);
-      });
-    }
-    _wasLoggedIn = isLoggedIn;
-  }
-
-  @override
   void didUpdateWidget(covariant Top250Tab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filter.type != widget.filter.type ||
@@ -92,13 +84,6 @@ class _Top250TabState extends State<Top250Tab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final auth = context.watch<AuthProvider>();
-    if (!auth.isLogged) {
-      return const LoginGuideCard(
-        message: '登录后查看 Top250 排行榜',
-        loginPath: '/rankings',
-      );
-    }
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {

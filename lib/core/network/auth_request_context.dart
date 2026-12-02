@@ -16,13 +16,6 @@ final class AuthRequestContext {
     },
   );
 
-  /// 仅抑制全局鉴权错误处理，保留正常请求头与响应解析。
-  ///
-  /// 用于未登录时必然返回鉴权错误的匿名请求：错误仍交给调用方展示，
-  /// 但不触发全局登出与登录页跳转。
-  static Options suppressGlobalAuthErrorOptions() =>
-      Options(extra: {_suppressGlobalAuthErrorKey: true});
-
   static String? tokenOverride(RequestOptions options) =>
       options.extra[_tokenOverrideKey] as String?;
 
