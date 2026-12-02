@@ -67,6 +67,7 @@ class _LatestMoviesScreenState extends State<LatestMoviesScreen>
               key: PageStorageKey<String>(tab.value),
               type: tab.value,
               defaultFilter: _defaultFilter,
+              includeCrackPlay: widget.section == 'latest',
               dataSource: widget.dataSource,
             ),
         ],
