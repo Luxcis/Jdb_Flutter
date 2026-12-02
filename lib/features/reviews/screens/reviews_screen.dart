@@ -33,7 +33,12 @@ class _ReviewsScreenState extends State<ReviewsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: tabs.length, vsync: this);
+    // 「随机」保持在第一位，但默认选中「最新」（索引 1）。
+    _tabController = TabController(
+      length: tabs.length,
+      vsync: this,
+      initialIndex: 1,
+    );
   }
 
   @override

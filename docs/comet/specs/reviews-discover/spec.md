@@ -1,11 +1,12 @@
 # Capability: reviews-discover（看短评·随机 Tab）
 
-本能力描述「看短评」页面（`ReviewsScreen`）新增的首个「随机」Tab：进入页面默认展示，请求随机短评接口（服务端可能要求登录），一次获取一整批（服务端固定 20 条）并以现有短评卡片列表呈现；同时保持其余 6 个热门短评周期 Tab 的现有行为不变。文案中文硬编码，Material 3，遵循项目 RULES。
+本能力描述「看短评」页面（`ReviewsScreen`）首位新增的「随机」Tab：页面默认选中「最新」，用户切换到「随机」时请求随机短评接口（服务端可能要求登录），一次获取一整批（服务端固定 20 条）并以现有短评卡片列表呈现；同时保持其余 6 个热门短评周期 Tab 的现有行为不变。文案中文硬编码，Material 3，遵循项目 RULES。
 
 ## Tab 结构与默认选中
 
 - 页面顶部 Tab 栏使用可滚动 `TabBar`，Tab 顺序固定为：随机、最新、上周热评、月度热评、季度热评、年度热评、全部。
-- 「随机」位于第一位，`TabController` 初始选中索引为 0；打开「看短评」页面默认显示随机短评。
+- 「随机」位于第一位；`TabController` 初始选中索引为 1（最新），打开「看短评」页面默认显示最新短评。
+- 「随机」Tab 在首次切换到该页时才发起 discover 请求并展示随机短评；默认页不提前请求。
 - 其余 6 个 Tab 的文案、顺序、`ReviewPeriod` 取值（`latest/weekly/monthly/quarterly/yearly/all`）与现有实现一致。
 - 所有 Tab 页面保持 `AutomaticKeepAliveClientMixin` 保活：切换离开再返回不重建、不重复请求，保留已加载内容与滚动位置。
 
@@ -13,7 +14,8 @@
 
 Given 用户打开「看短评」页面
 Then 顶部 Tab 依次显示「随机、最新、上周热评、月度热评、季度热评、年度热评、全部」
-And 默认选中「随机」
+And 默认选中「最新」
+And 「随机」位于第一位但不发起 discover 请求
 
 验收：A1
 
@@ -28,8 +30,8 @@ And 默认选中「随机」
 
 ### Scenario: 随机 Tab 只发一次整批请求
 
-Given 用户进入「随机」Tab
-When 页面首次构建
+Given 用户从默认的「最新」Tab 切换到「随机」Tab
+When 「随机」Tab 首次构建
 Then 自动发起一次 `GET /api/v1/reviews/discover`
 And 该请求不携带任何查询参数
 And 响应中的短评以短评卡片列表展示
@@ -129,7 +131,7 @@ And 原有短评列表保持展示
 ## 测试与静态检查
 
 - 服务单测：discover 请求方法/路径正确，`queryParameters` 为空；解析 `reviews` 集合（含 `movie` 字段）并兼容 `items`/`data` 数组键；请求错误向上抛出。
-- 页面测试：Tab 顺序与默认选中；默认请求 discover 且无查询参数；未登录不显示登录引导、直接匿名请求并按错误 UI 处理；其他 Tab 匿名可用；下拉刷新整批替换与顶部进度条；滚动到底无分页请求；切换 Tab 保活；空状态。
+- 页面测试：Tab 顺序与默认选中「最新」；默认请求 latest 且不提前请求 discover；切换到随机后请求 discover 且无查询参数；未登录不显示登录引导、直接匿名请求并按错误 UI 处理；其他 Tab 匿名可用；下拉刷新整批替换与顶部进度条；滚动到底无分页请求；切换 Tab 保活；空状态。
 - `flutter analyze --no-pub` 零告警；`dart format --output=none --set-exit-if-changed lib test` 通过；相关测试文件全部通过。
 
 ### Scenario: 相关检查通过

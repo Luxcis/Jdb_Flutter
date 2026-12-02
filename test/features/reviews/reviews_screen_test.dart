@@ -40,9 +40,10 @@ Map<String, dynamic> _pageResponse(int count, {int start = 0}) => {
   },
 };
 
-/// 默认给「随机」Tab 预置一批数据，避免默认页请求落到 no stub。
+/// 默认选中「最新」，为两个数据源预置响应，避免请求落到 no stub。
 Future<FakeAdapter> _pumpReviews(
   WidgetTester tester, {
+  List<Map<String, dynamic>>? latestResponses,
   List<Map<String, dynamic>>? discoverResponses,
   void Function()? onAuthError,
 }) async {
@@ -58,6 +59,11 @@ Future<FakeAdapter> _pumpReviews(
   );
   final adapter = FakeAdapter();
   api.setAdapterForTest(adapter);
+  if (latestResponses != null) {
+    adapter.enqueueSequence(Endpoints.reviewsHotly, latestResponses);
+  } else {
+    adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(1, start: 5));
+  }
   if (discoverResponses != null) {
     adapter.enqueueSequence(Endpoints.reviewsDiscover, discoverResponses);
   } else {
@@ -95,11 +101,11 @@ RefreshIndicator _refreshIndicatorOf(WidgetTester tester, Key listKey) {
 }
 
 void main() {
-  testWidgets('默认选中随机 Tab 并请求 discover', (tester) async {
+  testWidgets('默认选中最新 Tab 并请求 latest', (tester) async {
     final adapter = await _pumpReviews(tester);
     await _pumpUntil(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
     );
 
     expect(find.text('看短评'), findsOneWidget);
@@ -109,27 +115,7 @@ void main() {
         .toList();
     expect(tabTexts, ['随机', '最新', '上周热评', '月度热评', '季度热评', '年度热评', '全部']);
     final controller = tester.widget<TabBar>(find.byType(TabBar)).controller!;
-    expect(controller.index, 0);
-
-    final request = _requestsTo(adapter, Endpoints.reviewsDiscover).single;
-    expect(request.queryParameters, isEmpty);
-    expect(find.byType(ReviewTile), findsOneWidget);
-    expect(find.text('内容0'), findsOneWidget);
-  });
-
-  testWidgets('切换到最新 Tab 请求 latest', (tester) async {
-    final adapter = await _pumpReviews(tester);
-    await _pumpUntil(
-      tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
-    );
-    adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(1, start: 5));
-
-    await _switchTab(tester, '最新');
-    await _pumpUntil(
-      tester,
-      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
-    );
+    expect(controller.index, 1);
 
     final request = _requestsTo(adapter, Endpoints.reviewsHotly).single;
     expect(request.uri.queryParameters, {
@@ -137,21 +123,42 @@ void main() {
       'page': '1',
       'limit': '20',
     });
+    expect(find.byType(ReviewTile), findsOneWidget);
     expect(find.text('内容5'), findsOneWidget);
+    // 「随机」不是当前页，不应提前请求 discover。
+    expect(_requestsTo(adapter, Endpoints.reviewsDiscover), isEmpty);
+  });
+
+  testWidgets('切换到随机 Tab 请求 discover', (tester) async {
+    final adapter = await _pumpReviews(tester);
+    await _pumpUntil(
+      tester,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+    );
+
+    await _switchTab(tester, '随机');
+    await _pumpUntil(
+      tester,
+      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+    );
+
+    final request = _requestsTo(adapter, Endpoints.reviewsDiscover).single;
+    expect(request.queryParameters, isEmpty);
+    expect(find.text('内容0'), findsOneWidget);
   });
 
   testWidgets('切换 Tab 请求对应周期', (tester) async {
     final adapter = await _pumpReviews(tester);
     await _pumpUntil(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
     );
     adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(1, start: 6));
 
     await _switchTab(tester, '年度热评');
     await _pumpUntil(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).length >= 2,
     );
 
     expect(
@@ -164,14 +171,10 @@ void main() {
   });
 
   testWidgets('滚动到底部请求下一页', (tester) async {
-    final adapter = await _pumpReviews(tester);
-    await _pumpUntil(
+    final adapter = await _pumpReviews(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      latestResponses: [_pageResponse(20)],
     );
-    adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(20));
-
-    await _switchTab(tester, '最新');
     await _pumpUntil(
       tester,
       () => find.byKey(const Key('hot-reviews-latest')).evaluate().isNotEmpty,
@@ -204,17 +207,13 @@ void main() {
   });
 
   testWidgets('请求失败显示错误并可重试', (tester) async {
-    final adapter = await _pumpReviews(tester);
-    await _pumpUntil(
+    await _pumpReviews(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      latestResponses: [
+        {'success': 0, 'message': '失败'},
+        _pageResponse(1, start: 7),
+      ],
     );
-    adapter.enqueueSequence(Endpoints.reviewsHotly, [
-      {'success': 0, 'message': '失败'},
-      _pageResponse(1, start: 7),
-    ]);
-
-    await _switchTab(tester, '最新');
     await _pumpUntil(
       tester,
       () => find.byType(ErrorRetryWidget).evaluate().isNotEmpty,
@@ -227,31 +226,21 @@ void main() {
   });
 
   testWidgets('空列表显示暂无短评', (tester) async {
-    final adapter = await _pumpReviews(tester);
-    await _pumpUntil(
+    final adapter = await _pumpReviews(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      latestResponses: [_pageResponse(0)],
     );
-    adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(0));
-
-    await _switchTab(tester, '最新');
     await _pumpUntil(tester, () => find.text('暂无短评').evaluate().isNotEmpty);
 
     expect(find.text('暂无短评'), findsOneWidget);
+    expect(_requestsTo(adapter, Endpoints.reviewsHotly), hasLength(1));
   });
 
   testWidgets('下拉刷新保留短评列表并显示顶部指示器，成功后替换', (tester) async {
-    final adapter = await _pumpReviews(tester);
-    await _pumpUntil(
+    final adapter = await _pumpReviews(
       tester,
-      () => _requestsTo(adapter, Endpoints.reviewsDiscover).isNotEmpty,
+      latestResponses: [_pageResponse(1), _pageResponse(1, start: 1)],
     );
-    adapter.enqueueSequence(Endpoints.reviewsHotly, [
-      _pageResponse(1),
-      _pageResponse(1, start: 1),
-    ]);
-
-    await _switchTab(tester, '最新');
     await _pumpUntil(
       tester,
       () => find.byKey(const Key('hot-reviews-latest')).evaluate().isNotEmpty,
@@ -284,11 +273,18 @@ void main() {
     var authErrorCount = 0;
     final adapter = await _pumpReviews(
       tester,
+      latestResponses: [_pageResponse(1)],
       discoverResponses: [
         {'success': 0, 'action': 'JWTVerificationError', 'message': '请登录帐号'},
       ],
       onAuthError: () => authErrorCount++,
     );
+    await _pumpUntil(
+      tester,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+    );
+
+    await _switchTab(tester, '随机');
     await _pumpUntil(
       tester,
       () => find.byType(ErrorRetryWidget).evaluate().isNotEmpty,
@@ -306,6 +302,11 @@ void main() {
       tester,
       discoverResponses: [_pageResponse(1), _pageResponse(1, start: 1)],
     );
+    await _pumpUntil(
+      tester,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+    );
+    await _switchTab(tester, '随机');
     await _pumpUntil(tester, () => find.text('内容0').evaluate().isNotEmpty);
 
     adapter.responseDelay = const Duration(milliseconds: 200);
@@ -337,6 +338,11 @@ void main() {
     );
     await _pumpUntil(
       tester,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+    );
+    await _switchTab(tester, '随机');
+    await _pumpUntil(
+      tester,
       () => find.byType(ReviewTile).evaluate().isNotEmpty,
     );
 
@@ -352,11 +358,14 @@ void main() {
 
   testWidgets('切换 Tab 后返回随机列表不重复请求', (tester) async {
     final adapter = await _pumpReviews(tester);
+    await _pumpUntil(tester, () => find.text('内容5').evaluate().isNotEmpty);
+
+    await _switchTab(tester, '随机');
     await _pumpUntil(tester, () => find.text('内容0').evaluate().isNotEmpty);
-    adapter.enqueue(Endpoints.reviewsHotly, _pageResponse(1, start: 3));
+    expect(_requestsTo(adapter, Endpoints.reviewsDiscover), hasLength(1));
 
     await _switchTab(tester, '最新');
-    await _pumpUntil(tester, () => find.text('内容3').evaluate().isNotEmpty);
+    await _pumpUntil(tester, () => find.text('内容5').evaluate().isNotEmpty);
     await _switchTab(tester, '随机');
 
     expect(find.text('内容0'), findsOneWidget);
@@ -368,6 +377,11 @@ void main() {
       tester,
       discoverResponses: [_pageResponse(0)],
     );
+    await _pumpUntil(
+      tester,
+      () => _requestsTo(adapter, Endpoints.reviewsHotly).isNotEmpty,
+    );
+    await _switchTab(tester, '随机');
     await _pumpUntil(tester, () => find.text('暂无短评').evaluate().isNotEmpty);
 
     expect(find.text('暂无短评'), findsOneWidget);
