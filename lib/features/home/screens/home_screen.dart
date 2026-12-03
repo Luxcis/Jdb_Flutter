@@ -144,10 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTrailing: () => context.push(
                     Uri(
                       path: AppRoutes.latestMovies,
-                      queryParameters: {
-                        'section': 'latest',
-                        'title': '最新影片',
-                      },
+                      queryParameters: {'section': 'latest', 'title': '最新影片'},
                     ).toString(),
                   ),
                 ),
@@ -169,10 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTrailing: () => context.push(
                     Uri(
                       path: AppRoutes.latestMovies,
-                      queryParameters: {
-                        'section': 'magnets',
-                        'title': '磁链更新',
-                      },
+                      queryParameters: {'section': 'magnets', 'title': '磁链更新'},
                     ).toString(),
                   ),
                 ),
