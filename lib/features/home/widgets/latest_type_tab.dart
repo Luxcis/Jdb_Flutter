@@ -5,7 +5,6 @@ import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
 import 'package:jade/core/widgets/pagination_controller.dart';
-import 'package:jade/core/widgets/sort_segmented.dart';
 import 'package:jade/core/widgets/sort_select.dart';
 import 'package:jade/features/home/services/latest_movies_service.dart';
 
@@ -14,11 +13,15 @@ class LatestTypeTab extends StatefulWidget {
     super.key,
     required this.type,
     required this.defaultFilter,
+    this.includeCrackPlay = false,
     this.dataSource,
   });
 
   final String type;
   final String defaultFilter;
+
+  /// 是否显示「LTX可播放」筛选项（仅「最新影片」页启用）。
+  final bool includeCrackPlay;
   final LatestMoviesDataSource? dataSource;
 
   @override
@@ -27,12 +30,13 @@ class LatestTypeTab extends StatefulWidget {
 
 class _LatestTypeTabState extends State<LatestTypeTab>
     with AutomaticKeepAliveClientMixin {
-  static const _filterOptions = [
+  static const _baseFilterOptions = <({String label, String value})>[
     (label: '全部', value: 'all'),
     (label: '可播放', value: 'can_play'),
     (label: '含磁链', value: 'magnets'),
     (label: '含字幕', value: 'subtitle'),
   ];
+  static const _crackPlayFilterOption = (label: 'LTX可播放', value: 'crack_play');
   static const _sortOptions = [
     (label: '发布日期', value: 'release'),
     (label: '更新时间', value: 'update'),
@@ -44,6 +48,17 @@ class _LatestTypeTabState extends State<LatestTypeTab>
   var _sort = 'update';
 
   bool get _filterIsAll => _filter == 'all';
+
+  List<({String label, String value})> get _filterOptions =>
+      widget.includeCrackPlay
+      ? [
+          _baseFilterOptions[0],
+          _baseFilterOptions[1],
+          _crackPlayFilterOption,
+          _baseFilterOptions[2],
+          _baseFilterOptions[3],
+        ]
+      : _baseFilterOptions;
 
   @override
   void initState() {
@@ -92,13 +107,27 @@ class _LatestTypeTabState extends State<LatestTypeTab>
           child: Row(
             children: [
               Expanded(
-                child: SortSegmented<String>(
+                child: SingleChildScrollView(
                   key: const Key('latest-tab-filter'),
-                  compact: true,
-                  expanded: true,
-                  options: _filterOptions,
-                  value: _filter,
-                  onChanged: _changeFilter,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      for (final option in _filterOptions)
+                        ChoiceChip(
+                          label: Text(option.label),
+                          selected: option.value == _filter,
+                          onSelected: (_) => _changeFilter(option.value),
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

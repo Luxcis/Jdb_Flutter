@@ -14,6 +14,7 @@ import 'package:jade/features/movie_detail/index.dart';
 import 'package:jade/features/makers/index.dart';
 import 'package:jade/features/directors/index.dart';
 import 'package:jade/features/search/index.dart';
+import 'package:jade/features/advanced_search/index.dart';
 import 'package:jade/features/auth/index.dart';
 import 'package:jade/features/startup/index.dart';
 import 'package:jade/features/reviews/index.dart';
@@ -59,8 +60,8 @@ class AppRouter {
     }
     final from = router.state.uri.toString();
     _allowAuthErrorLoginOnce = true;
-    // 用 go 替换整个导航栈：返回键不能回到已被登出的受保护页面。
-    router.go(
+    // 用 push 打开登录页：来源页保留在返回栈中，返回可回到来源页。
+    router.push(
       Uri(path: AppRoutes.login, queryParameters: {'from': from}).toString(),
     );
   }
@@ -75,28 +76,13 @@ class AppRouter {
       return null;
     }
 
+    // 页面可达性不做登录拦截：是否需要登录由接口返回决定，鉴权错误由
+    // 网络层统一调用 goLoginForAuthError。这里只处理已登录时的登录/注册页。
     if (isLogged && (loc == AppRoutes.login || loc == AppRoutes.register)) {
       return AppRoutes.home;
     }
 
-    if (!isLogged && _isProtectedLocation(loc)) {
-      return Uri(
-        path: AppRoutes.login,
-        queryParameters: {'from': state.uri.toString()},
-      ).toString();
-    }
-
     return null;
-  }
-
-  /// 需要登录的 `/profile/**` 子页。
-  ///
-  /// `/profile` 标签页自身在未登录时展示登录引导，`/profile/settings` 及其
-  /// 子路径承载本地设置（线路/主题/AI 翻译等），保持未登录可达。
-  static bool _isProtectedLocation(String location) {
-    if (!location.startsWith('${AppRoutes.profile}/')) return false;
-    return !(location == AppRoutes.profileSettings ||
-        location.startsWith('${AppRoutes.profileSettings}/'));
   }
 
   static List<RouteBase> get _routes => [
@@ -200,6 +186,48 @@ class AppRouter {
             query: state.uri.queryParameters['q']!.trim(),
           ),
         ),
+        GoRoute(
+          path: 'advanced',
+          builder: (c, s) => const AdvancedSearchScreen(),
+          routes: [
+            GoRoute(
+              path: 'results',
+              builder: (context, state) {
+                final extra = state.extra;
+                final args = extra is AdvancedSearchResultsArgs ? extra : null;
+                return AdvancedSearchResultsScreen(
+                  query:
+                      args?.query ??
+                      AdvancedSearchQuery.fromRouteQuery(
+                        state.uri.queryParameters,
+                      ),
+                  onQueryChanged: args?.onQueryChanged,
+                );
+              },
+            ),
+            GoRoute(
+              path: 'picker',
+              builder: (context, state) {
+                final extra = state.extra;
+                if (extra is AdvancedSearchPickerArgs) {
+                  return AdvancedSearchPickerScreen(
+                    kind: extra.kind,
+                    type: extra.type,
+                    selected: extra.selected,
+                  );
+                }
+                return AdvancedSearchPickerScreen(
+                  kind: AdvancedSearchKind.fromValue(
+                    state.uri.queryParameters['kind'],
+                  ),
+                  type:
+                      int.tryParse(state.uri.queryParameters['type'] ?? '') ??
+                      AdvancedSearchType.censored.value,
+                );
+              },
+            ),
+          ],
+        ),
       ],
     ),
     GoRoute(
@@ -262,94 +290,62 @@ class AppRouter {
       },
     ),
     GoRoute(
+      path: AppRoutes.luckyMovies,
+      builder: (c, s) => const LuckyMoviesScreen(),
+    ),
+    GoRoute(
       path: AppRoutes.profileWantWatch,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileWantWatch,
-        child: const ProfileReviewMoviesScreen(
-          title: '我想看的',
-          status: 'want_watch',
-        ),
-      ),
+      builder: (c, s) =>
+          const ProfileReviewMoviesScreen(title: '我想看的', status: 'want_watch'),
     ),
     GoRoute(
       path: AppRoutes.profileWatched,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileWatched,
-        child: const ProfileReviewMoviesScreen(
-          title: '我看过的',
-          status: 'watched',
-        ),
-      ),
+      builder: (c, s) =>
+          const ProfileReviewMoviesScreen(title: '我看过的', status: 'watched'),
     ),
     GoRoute(
       path: AppRoutes.profileFollowing,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFollowing,
-        child: const FollowingScreen(),
-      ),
+      builder: (c, s) => const FollowingScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileFavorites,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavorites,
-        child: const ProfileFavoritesScreen(),
-      ),
+      builder: (c, s) => const ProfileFavoritesScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesActors,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesActors,
-        child: const CollectedActorsScreen(),
-      ),
+      builder: (c, s) => const CollectedActorsScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesMakers,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesMakers,
-        child: const CollectedEntitiesScreen(category: 'm', title: '收藏的片商'),
-      ),
+      builder: (c, s) =>
+          const CollectedEntitiesScreen(category: 'm', title: '收藏的片商'),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesSeries,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesSeries,
-        child: const CollectedEntitiesScreen(category: 's', title: '收藏的系列'),
-      ),
+      builder: (c, s) =>
+          const CollectedEntitiesScreen(category: 's', title: '收藏的系列'),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesDirectors,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesDirectors,
-        child: const CollectedEntitiesScreen(category: 'd', title: '收藏的导演'),
-      ),
+      builder: (c, s) =>
+          const CollectedEntitiesScreen(category: 'd', title: '收藏的导演'),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesCodes,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesCodes,
-        child: const CollectedEntitiesScreen(category: 'c', title: '收藏的番号'),
-      ),
+      builder: (c, s) =>
+          const CollectedEntitiesScreen(category: 'c', title: '收藏的番号'),
     ),
     GoRoute(
       path: AppRoutes.profileFavoritesLists,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileFavoritesLists,
-        child: const CollectedListsScreen(),
-      ),
+      builder: (c, s) => const CollectedListsScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileLists,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileLists,
-        child: const MyListsScreen(),
-      ),
+      builder: (c, s) => const MyListsScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileRecent,
-      builder: (c, s) => _AuthGuard(
-        route: AppRoutes.profileRecent,
-        child: const ProfileRecentViewedScreen(),
-      ),
+      builder: (c, s) => const ProfileRecentViewedScreen(),
     ),
     GoRoute(
       path: AppRoutes.profileSettings,
@@ -366,28 +362,4 @@ class AppRouter {
       ),
     ),
   ];
-}
-
-class _AuthGuard extends StatefulWidget {
-  final Widget child;
-  final String route;
-  const _AuthGuard({required this.child, required this.route});
-
-  @override
-  State<_AuthGuard> createState() => _AuthGuardState();
-}
-
-class _AuthGuardState extends State<_AuthGuard> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final auth = context.read<AuthProvider>();
-      if (!mounted || auth.isLogged) return;
-      context.push('${AppRoutes.login}?from=${widget.route}');
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

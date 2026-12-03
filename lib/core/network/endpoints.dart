@@ -41,12 +41,17 @@ class Endpoints {
   static const String moviesRecommendPeriods =
       '/api/v1/movies/recommend_periods';
   static const String moviesTop = '/api/v1/movies/top';
+  // 随便看：无查询参数、无分页，单次返回固定一批随机影片。
+  static const String moviesLucky = '/api/v1/movies/lucky';
   static const String moviesMayAlsoLike = '/api/v1/movies/may_also_like';
   static const String moviesTags = '/api/v1/movies/tags';
 
   // ── 搜索 ──
   static const String searchV2 = '/api/v2/search';
   static const String searchMagnet = '/api/v1/search_magnet';
+  static const String advancedSearch = '/api/v1/advanced_search';
+  static const String advancedSearchSuggestions =
+      '/api/v1/advanced_search/suggestions';
 
   // ── 演员 ──
   static const String actors = '/api/v1/actors';
@@ -66,6 +71,8 @@ class Endpoints {
 
   // ── 评论 ──
   static const String reviewsHotly = '/api/v1/reviews/hotly';
+  // 随机短评：无查询参数、无分页，单次返回固定一批。
+  static const String reviewsDiscover = '/api/v1/reviews/discover';
   static const String reviewLike =
       '/api/v1/movies/{movie_id}/reviews/{review_id}/like';
 

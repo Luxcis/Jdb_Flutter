@@ -18,7 +18,7 @@ class ReviewsScreen extends StatefulWidget {
 
 class _ReviewsScreenState extends State<ReviewsScreen>
     with TickerProviderStateMixin {
-  static const tabs = ['最新', '上周热评', '月度热评', '季度热评', '年度热评', '全部'];
+  static const tabs = ['随机', '最新', '上周热评', '月度热评', '季度热评', '年度热评', '全部'];
   static const periods = [
     ReviewPeriod.latest,
     ReviewPeriod.weekly,
@@ -33,7 +33,12 @@ class _ReviewsScreenState extends State<ReviewsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: tabs.length, vsync: this);
+    // 「随机」保持在第一位，但默认选中「最新」（索引 1）。
+    _tabController = TabController(
+      length: tabs.length,
+      vsync: this,
+      initialIndex: 1,
+    );
   }
 
   @override
@@ -56,27 +61,35 @@ class _ReviewsScreenState extends State<ReviewsScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          for (final period in periods) _HotReviewList(period: period),
+          // 随机短评：接口无查询参数、无分页，单次返回一整批。
+          const _ReviewList(),
+          for (final period in periods) _ReviewList(period: period),
         ],
       ),
     );
   }
 }
 
-class _HotReviewList extends StatefulWidget {
-  const _HotReviewList({required this.period});
+class _ReviewList extends StatefulWidget {
+  const _ReviewList({this.period});
 
-  final ReviewPeriod period;
+  /// 为 null 时表示「随机」Tab，走 discover 一批式接口。
+  final ReviewPeriod? period;
 
   @override
-  State<_HotReviewList> createState() => _HotReviewListState();
+  State<_ReviewList> createState() => _ReviewListState();
 }
 
-class _HotReviewListState extends State<_HotReviewList>
+class _ReviewListState extends State<_ReviewList>
     with AutomaticKeepAliveClientMixin {
   late final PaginationController<Review> _controller = PaginationController(
     fetch: _fetchPage,
   );
+
+  bool get _isDiscover => widget.period == null;
+
+  String get _listKey =>
+      _isDiscover ? 'discover-reviews' : 'hot-reviews-${widget.period!.value}';
 
   Future<PagedResult<Review>> _fetchPage(int page) async {
     final service = ReviewsService.tryCreate();
@@ -84,10 +97,20 @@ class _HotReviewListState extends State<_HotReviewList>
       throw StateError('网络客户端未初始化');
     }
     try {
-      return await service.getHotReviews(period: widget.period, page: page);
+      if (_isDiscover) {
+        final items = await service.getDiscoverReviews();
+        // 接口固定返回一整批，无分页：始终视为单页，避免触底追加。
+        return PagedResult(
+          items: items,
+          currentPage: 1,
+          totalPages: 1,
+          total: items.length,
+        );
+      }
+      return await service.getHotReviews(period: widget.period!, page: page);
     } catch (error, stackTrace) {
       debugPrint(
-        'hot reviews load failed (${widget.period.value}): '
+        'reviews load failed (${widget.period?.value ?? 'discover'}): '
         '$error\n$stackTrace',
       );
       rethrow;
@@ -142,7 +165,7 @@ class _HotReviewListState extends State<_HotReviewList>
                   return false;
                 },
                 child: ListView.separated(
-                  key: Key('hot-reviews-${widget.period.value}'),
+                  key: Key(_listKey),
                   physics: const AlwaysScrollableScrollPhysics(),
                   itemCount: _controller.items.length + (showFooter ? 1 : 0),
                   separatorBuilder: (_, _) =>

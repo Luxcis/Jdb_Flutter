@@ -4,7 +4,6 @@ import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
 import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
-import 'package:jade/core/widgets/sort_segmented.dart';
 import 'package:jade/core/widgets/sort_select.dart';
 import 'package:jade/features/home/screens/latest_movies_screen.dart';
 import 'package:jade/features/home/services/latest_movies_service.dart';
@@ -48,8 +47,9 @@ Future<_RecordingSource> _pumpPage(
   String section = 'latest',
   String title = '最新影片',
   bool multiplePages = false,
+  Size size = const Size(390, 844),
 }) async {
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -78,9 +78,15 @@ void main() {
     for (final label in ['有码', '无码', '欧美', 'FC2', '动漫']) {
       expect(find.text(label), findsOneWidget);
     }
-    // TabBar 与筛选控件均有「全部」文案，至少出现两处
+    // TabBar 与筛选项均有「全部」文案，至少出现两处
     expect(find.text('全部'), findsWidgets);
-    expect(find.byType(SortSegmented<String>), findsOneWidget);
+    // 最新影片页有 5 个筛选项，含「LTX可播放」。
+    expect(find.byType(ChoiceChip), findsNWidgets(5));
+    expect(find.text('LTX可播放'), findsOneWidget);
+    final filterBar = tester.widget<SingleChildScrollView>(
+      find.byKey(const Key('latest-tab-filter')),
+    );
+    expect(filterBar.scrollDirection, Axis.horizontal);
     expect(find.byType(SortSelect<String>), findsOneWidget);
     expect(find.byType(MovieGridView), findsOneWidget);
     expect(find.byType(MovieCard), findsOneWidget);
@@ -101,12 +107,61 @@ void main() {
     expect(source.requests.single.sortBy, 'update');
   });
 
+  testWidgets('LTX可播放筛选项仅在最新影片页显示', (tester) async {
+    await _pumpPage(tester);
+    expect(find.text('LTX可播放'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(5));
+
+    await _pumpPage(tester, section: 'magnets', title: '磁链更新');
+    expect(find.text('LTX可播放'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNWidgets(4));
+  });
+
+  testWidgets('点击 LTX可播放以 crack_play 请求第 1 页且排序可用', (tester) async {
+    final source = await _pumpPage(tester);
+
+    await tester.tap(find.text('LTX可播放'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(source.requests.last, (
+      type: 'all',
+      filterBy: 'crack_play',
+      sortBy: 'update',
+      page: 1,
+    ));
+    final sort = tester.widget<SortSelect<String>>(
+      find.byKey(const Key('latest-tab-sort')),
+    );
+    expect(sort.onChanged, isNotNull);
+  });
+
+  testWidgets('窄屏下筛选栏可横向滑动且无溢出', (tester) async {
+    final source = await _pumpPage(tester, size: const Size(320, 640));
+    expect(tester.takeException(), isNull);
+
+    final filterBar = find.byKey(const Key('latest-tab-filter'));
+    expect(filterBar, findsOneWidget);
+    final sortRect = tester.getRect(find.byKey(const Key('latest-tab-sort')));
+    expect(sortRect.right, lessThanOrEqualTo(320));
+
+    // 「含字幕」初始在可视区外，向左滑动后可见并可点击。
+    await tester.drag(filterBar, const Offset(-300, 0));
+    await tester.pump();
+    await tester.tap(find.text('含字幕'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(source.requests.last.filterBy, 'subtitle');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('筛选切换为全部时排序控件禁用且请求强制 release', (tester) async {
     final source = await _pumpPage(tester);
 
     await tester.tap(
       find.descendant(
-        of: find.byType(SortSegmented<String>),
+        of: find.byKey(const Key('latest-tab-filter')),
         matching: find.text('全部'),
       ),
     );
@@ -125,6 +180,12 @@ void main() {
   testWidgets('筛选为含磁链时排序可选且请求用所选排序', (tester) async {
     final source = await _pumpPage(tester);
 
+    // 「含磁链」在默认宽度下位于标签行可视区外，先横向滑动露出再点击。
+    await tester.drag(
+      find.byKey(const Key('latest-tab-filter')),
+      const Offset(-200, 0),
+    );
+    await tester.pump();
     await tester.tap(find.text('含磁链'));
     await tester.pump();
     await tester.pump();
@@ -168,7 +229,21 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    await tester.tap(find.text('含字幕'));
+    final currentTab = find.byKey(const PageStorageKey<String>('1'));
+    final subtitleChip = find.descendant(
+      of: currentTab,
+      matching: find.text('含字幕'),
+    );
+    expect(subtitleChip, findsOneWidget);
+    await tester.drag(
+      find.descendant(
+        of: currentTab,
+        matching: find.byKey(const Key('latest-tab-filter')),
+      ),
+      const Offset(-200, 0),
+    );
+    await tester.pump();
+    await tester.tap(subtitleChip);
     await tester.pump();
     await tester.pump();
     expect(

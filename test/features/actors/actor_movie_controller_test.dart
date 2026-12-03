@@ -70,7 +70,7 @@ void main() {
 
     final request = lastMovieRequest();
     expect(request.uri.queryParameters['filter_by'], '0:a:a1');
-    expect(request.uri.queryParameters['sort_by'], 'release');
+    expect(request.uri.queryParameters['sort_by'], 'hit');
     expect(request.uri.queryParameters['order_by'], 'desc');
     expect(request.uri.queryParameters['page'], '1');
     expect(request.uri.queryParameters.containsKey('filter_by_tags'), isFalse);
@@ -165,7 +165,7 @@ void main() {
 
     expect(adapter.requests.length, requestCount);
     expect(controller.selectedTagIds, isEmpty);
-    expect(controller.sortBy, 'release');
+    expect(controller.sortBy, 'hit');
     expect(controller.orderBy, 'desc');
   });
 

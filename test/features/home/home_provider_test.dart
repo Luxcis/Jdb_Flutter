@@ -25,6 +25,14 @@ class _FakeHomeService implements HomeService {
   Object? latestError;
   Object? magnetError;
   Completer<void>? latestGate;
+  final latestErrorQueue = <Object>[];
+  List<MovieSummary>? latestResult;
+
+  /// 按 getLatest 调用顺序（从 0 开始）注入的 gate 与错误，
+  /// 用于构造「旧请求晚于新请求完成」的并发时序。
+  final latestGates = <Completer<void>>[];
+  final latestErrorsByCall = <int, Object>{};
+  int _latestCallCount = 0;
 
   @override
   Future<List<MovieSummary>> getRecommends({String? period}) async {
@@ -39,9 +47,14 @@ class _FakeHomeService implements HomeService {
   @override
   Future<List<MovieSummary>> getLatest({int page = 1, int limit = 9}) async {
     latestPages.add(page);
-    if (latestGate case final gate?) await gate.future;
+    final callIndex = _latestCallCount++;
+    final gate = callIndex < latestGates.length ? latestGates[callIndex] : null;
+    if (gate != null) await gate.future;
+    if (latestGate case final shared?) await shared.future;
+    if (latestErrorsByCall[callIndex] case final error?) throw error;
+    if (latestErrorQueue.isNotEmpty) throw latestErrorQueue.removeAt(0);
     if (latestError case final error?) throw error;
-    return [_movie('latest-$page')];
+    return latestResult ?? [_movie('latest-$page')];
   }
 
   @override
@@ -200,5 +213,240 @@ void main() {
       expect(error, isNot(contains('DioException')));
       expect(error, isNot(contains('ApiException')));
     }
+  });
+
+  test('refreshAll 并行重载三个分区第 1 页并重置换组游标', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    await provider.reshuffleLatest();
+    await provider.reshuffleLatest();
+    await provider.reshuffleMagnets();
+    service.latestPages.clear();
+    service.magnetPages.clear();
+    final recommendCallsBefore = service.recommendCalls;
+
+    final succeeded = await provider.refreshAll();
+
+    expect(succeeded, isTrue);
+    expect(service.latestPages, [1]);
+    expect(service.magnetPages, [1]);
+    expect(service.recommendCalls, recommendCallsBefore + 1);
+    expect(provider.latestPage, 1);
+    expect(provider.magnetPage, 1);
+    expect(provider.latest.items.single.id, 'latest-1');
+    expect(provider.magnetUpdates.items.single.id, 'magnet-1');
+    expect(provider.isRefreshingAll, isFalse);
+  });
+
+  test('refreshAll 进行中保留旧内容且不切换为分区加载态', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    service.latestGate = Completer<void>();
+
+    final refresh = provider.refreshAll();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(provider.isRefreshingAll, isTrue);
+    expect(provider.latest.isLoading, isFalse);
+    expect(provider.latest.items.single.id, 'latest-1');
+    expect(provider.latest.error, isNull);
+    expect(provider.recommends.items.single.id, 'recommend');
+    expect(provider.magnetUpdates.items.single.id, 'magnet-1');
+
+    service.latestGate!.complete();
+    expect(await refresh, isTrue);
+    expect(provider.isRefreshingAll, isFalse);
+  });
+
+  test('refreshAll 失败时保留旧内容与游标并返回 false', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    await provider.reshuffleLatest();
+    service.latestError = StateError('network');
+
+    final succeeded = await provider.refreshAll();
+
+    expect(succeeded, isFalse);
+    expect(provider.latest.items.single.id, 'latest-2');
+    expect(provider.latest.error, isNull);
+    expect(provider.recommends.items.single.id, 'recommend');
+    expect(provider.magnetUpdates.items.single.id, 'magnet-1');
+    expect(provider.latestPage, 2);
+  });
+
+  test('refreshAll 失败时原本为空的分区保持空态', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    service.latestResult = const [];
+    await provider.loadAll();
+    expect(provider.latest.isEmpty, isTrue);
+    expect(provider.latest.error, isNull);
+
+    service.latestError = StateError('network');
+    final succeeded = await provider.refreshAll();
+
+    expect(succeeded, isFalse);
+    expect(provider.latest.isEmpty, isTrue);
+    expect(provider.latest.error, isNull);
+  });
+
+  test('刷新写回后旧换组结果不覆盖刷新结果', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    service.latestPages.clear();
+    // 换组先发起（page 2，第 0 次调用），刷新后发起（page 1，第 1 次调用）。
+    final shuffleGate = Completer<void>();
+    final refreshGate = Completer<void>();
+    service.latestGates.addAll([shuffleGate, refreshGate]);
+
+    final shuffle = provider.reshuffleLatest();
+    final refresh = provider.refreshAll();
+    await Future<void>.delayed(Duration.zero);
+    expect(service.latestPages, [2, 1]);
+
+    // 刷新先完成并写回第 1 页。
+    refreshGate.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.latest.items.single.id, 'latest-1');
+    expect(provider.latestPage, 1);
+
+    // 旧换组后完成，结果被代际校验丢弃。
+    shuffleGate.complete();
+    await shuffle;
+    expect(await refresh, isTrue);
+    expect(provider.latest.items.single.id, 'latest-1');
+    expect(provider.latestPage, 1);
+  });
+
+  test('刷新进行中忽略换组与分区重试', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    service.latestPages.clear();
+    service.magnetPages.clear();
+    final recommendCallsBefore = service.recommendCalls;
+    service.latestGate = Completer<void>();
+
+    final refresh = provider.refreshAll();
+    await Future<void>.delayed(Duration.zero);
+    await provider.reshuffleLatest();
+    await provider.reshuffleMagnets();
+    await provider.retrySection(HomeSectionKind.latest);
+
+    expect(service.latestPages, [1]);
+    expect(service.magnetPages, [1]);
+    expect(service.recommendCalls, recommendCallsBefore + 1);
+
+    service.latestGate!.complete();
+    expect(await refresh, isTrue);
+  });
+
+  test('刷新成功后旧加载失败不覆盖刷新结果', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    // 首次加载先发起（第 0 次调用）并在刷新写回后才失败。
+    final loadGate = Completer<void>();
+    final refreshGate = Completer<void>();
+    service.latestGates.addAll([loadGate, refreshGate]);
+    service.latestErrorsByCall[0] = StateError('stale failure');
+
+    final load = provider.loadSection(HomeSectionKind.latest);
+    final refresh = provider.refreshAll();
+    await Future<void>.delayed(Duration.zero);
+
+    // 刷新先完成并写回。
+    refreshGate.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.latest.items.single.id, 'latest-1');
+    expect(await refresh, isTrue);
+
+    // 旧加载后完成并抛错，因代际过期被丢弃。
+    loadGate.complete();
+    await load;
+    expect(provider.latest.error, isNull);
+    expect(provider.latest.items.single.id, 'latest-1');
+  });
+
+  test('首次加载在途时刷新失败，分区结算为错误态而非永久加载', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    final loadGate = Completer<void>();
+    final refreshGate = Completer<void>();
+    service.latestGates.addAll([loadGate, refreshGate]);
+    service.latestErrorsByCall[1] = StateError('refresh failed');
+
+    final load = provider.loadSection(HomeSectionKind.latest);
+    final refresh = provider.refreshAll();
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.latest.isLoading, isTrue);
+
+    refreshGate.complete();
+    expect(await refresh, isFalse);
+    // 刷新失败结算了旧的加载态：不再永久 loading，可重试。
+    expect(provider.latest.isLoading, isFalse);
+    expect(provider.latest.error, isNotNull);
+    expect(provider.latest.items, isEmpty);
+
+    loadGate.complete();
+    await load;
+    expect(provider.latest.isLoading, isFalse);
+  });
+
+  test('分区首次加载未完成时忽略换一组', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    service.latestGate = Completer<void>();
+
+    final load = provider.loadSection(HomeSectionKind.latest);
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.latest.isLoading, isTrue);
+
+    await provider.reshuffleLatest();
+    expect(service.latestPages, [1]);
+
+    service.latestGate!.complete();
+    await load;
+  });
+
+  test('refreshAll 失败时原本为错误态的分区保持错误提示', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    service.latestError = StateError('network');
+    await provider.loadAll();
+    final originalError = provider.latest.error;
+    expect(originalError, isNotNull);
+
+    final succeeded = await provider.refreshAll();
+
+    expect(succeeded, isFalse);
+    expect(provider.latest.error, originalError);
+    expect(provider.latest.items, isEmpty);
+  });
+
+  test('refreshAll 进行中重复调用复用同一刷新请求', () async {
+    final service = _FakeHomeService();
+    final provider = HomeProvider(service);
+    await provider.loadAll();
+    service.latestPages.clear();
+    service.magnetPages.clear();
+    final recommendCallsBefore = service.recommendCalls;
+    service.latestGate = Completer<void>();
+
+    final first = provider.refreshAll();
+    final second = provider.refreshAll();
+
+    expect(identical(first, second), isTrue);
+    expect(provider.isRefreshingAll, isTrue);
+    expect(service.latestPages, [1]);
+    expect(service.magnetPages, [1]);
+    expect(service.recommendCalls, recommendCallsBefore + 1);
+
+    service.latestGate!.complete();
+    await Future.wait([first, second]);
+    expect(provider.isRefreshingAll, isFalse);
   });
 }

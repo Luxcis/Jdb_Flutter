@@ -113,6 +113,14 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
           onSubmitted: _search,
         ),
+        actions: [
+          IconButton(
+            key: const Key('search-advanced-entry'),
+            tooltip: '高级检索',
+            onPressed: () => context.push(AppRoutes.advancedSearch),
+            icon: const Icon(Icons.tune),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),

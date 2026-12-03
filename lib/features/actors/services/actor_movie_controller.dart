@@ -51,7 +51,7 @@ class ActorMovieController extends ChangeNotifier {
   /// 当前选中的标签 ID 集合。
   Set<String> get selectedTagIds => Set.unmodifiable(_selectedTagIds);
 
-  String _sortBy = 'release';
+  String _sortBy = 'hit';
 
   /// 排序字段（release / update / score / hit）。
   String get sortBy => _sortBy;

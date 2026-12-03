@@ -49,8 +49,16 @@ class ApiClient {
     return client;
   }
 
-  Future<Response> get(String path, {Map<String, dynamic>? queryParameters}) {
-    return dio.get(path, queryParameters: queryParameters);
+  Future<Response> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) {
+    return dio.get(
+      path,
+      queryParameters: queryParameters,
+      cancelToken: cancelToken,
+    );
   }
 
   Future<Response> getWithCandidateToken(

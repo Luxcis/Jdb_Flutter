@@ -89,6 +89,27 @@ class _HomeScreenState extends State<HomeScreen> {
     context.push(AppRoutes.historyRecommend);
   }
 
+  /// 下拉刷新：并行重载三个分区第 1 页；任一失败时保留旧内容并提示。
+  Future<void> _refreshAll() async {
+    final provider = _provider;
+    if (provider == null) return;
+    final refresh = provider.refreshAll();
+    if (mounted) setState(() {});
+    bool succeeded;
+    try {
+      succeeded = await refresh;
+    } catch (_) {
+      succeeded = false;
+    }
+    if (!mounted) return;
+    setState(() {});
+    if (!succeeded) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('刷新失败，请重试')));
+    }
+  }
+
   void _showRefreshError() {
     ScaffoldMessenger.of(
       context,
@@ -100,56 +121,74 @@ class _HomeScreenState extends State<HomeScreen> {
     final p = _provider;
     return Scaffold(
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            const SliverToBoxAdapter(child: HomeSearchBar()),
-            const SliverToBoxAdapter(child: TofuScroll()),
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: '佳片推荐',
-                trailing: '往期推荐',
-                bold: true,
-                onTrailing: _openHistoryRecommend,
-              ),
-            ),
-            _recommendSection(p?.recommends),
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: '最新上架',
-                trailing: '全部',
-                onTrailing: () => context.push(
-                  Uri(
-                    path: AppRoutes.latestMovies,
-                    queryParameters: {'section': 'latest', 'title': '最新影片'},
-                  ).toString(),
+        child: RefreshIndicator(
+          onRefresh: _refreshAll,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              const SliverToBoxAdapter(child: HomeSearchBar()),
+              const SliverToBoxAdapter(child: TofuScroll()),
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: '佳片推荐',
+                  trailing: '往期推荐',
+                  bold: true,
+                  onTrailing: _openHistoryRecommend,
                 ),
               ),
-            ),
-            _gridSection(p?.latest, kind: HomeSectionKind.latest),
-            _shuffleButton(
-              key: const Key('home-latest-shuffle'),
-              isLoading: p?.isLatestRefreshing ?? false,
-              onPressed: _refreshLatest,
-            ),
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: '近期磁链更新',
-                trailing: '全部',
-                onTrailing: () => context.push(
-                  Uri(
-                    path: AppRoutes.latestMovies,
-                    queryParameters: {'section': 'magnets', 'title': '磁链更新'},
-                  ).toString(),
+              _recommendSection(p?.recommends),
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: '最新上架',
+                  trailing: '全部',
+                  onTrailing: () => context.push(
+                    Uri(
+                      path: AppRoutes.latestMovies,
+                      queryParameters: {
+                        'section': 'latest',
+                        'title': '最新影片',
+                      },
+                    ).toString(),
+                  ),
                 ),
               ),
-            ),
-            _gridSection(p?.magnetUpdates, kind: HomeSectionKind.magnets),
-            _shuffleButton(
-              key: const Key('home-magnets-shuffle'),
-              isLoading: p?.isMagnetRefreshing ?? false,
-              onPressed: _refreshMagnets,
-            ),
-          ],
+              _gridSection(p?.latest, kind: HomeSectionKind.latest),
+              _shuffleButton(
+                key: const Key('home-latest-shuffle'),
+                isLoading: p?.isLatestRefreshing ?? false,
+                isEnabled:
+                    !(p?.isLatestRefreshing ?? false) &&
+                    !(p?.isRefreshingAll ?? false) &&
+                    !(p?.latest.isLoading ?? false),
+                onPressed: _refreshLatest,
+              ),
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: '近期磁链更新',
+                  trailing: '全部',
+                  onTrailing: () => context.push(
+                    Uri(
+                      path: AppRoutes.latestMovies,
+                      queryParameters: {
+                        'section': 'magnets',
+                        'title': '磁链更新',
+                      },
+                    ).toString(),
+                  ),
+                ),
+              ),
+              _gridSection(p?.magnetUpdates, kind: HomeSectionKind.magnets),
+              _shuffleButton(
+                key: const Key('home-magnets-shuffle'),
+                isLoading: p?.isMagnetRefreshing ?? false,
+                isEnabled:
+                    !(p?.isMagnetRefreshing ?? false) &&
+                    !(p?.isRefreshingAll ?? false) &&
+                    !(p?.magnetUpdates.isLoading ?? false),
+                onPressed: _refreshMagnets,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -237,6 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _shuffleButton({
     required Key key,
     required bool isLoading,
+    required bool isEnabled,
     required VoidCallback onPressed,
   }) {
     return SliverToBoxAdapter(
@@ -245,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Center(
           child: TextButton(
             key: key,
-            onPressed: isLoading ? null : onPressed,
+            onPressed: isEnabled ? onPressed : null,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 6,

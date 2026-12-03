@@ -106,6 +106,11 @@ Future<void> _pumpRequest(WidgetTester tester) async {
   await tester.pump();
 }
 
+Map<String, dynamic> _moviesBody(List<Map<String, dynamic>> movies) => {
+  'success': 1,
+  'data': {'movies': movies},
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -401,5 +406,242 @@ void main() {
     expect(router.state.uri.path, AppRoutes.latestMovies);
     expect(router.state.uri.queryParameters['section'], 'magnets');
     expect(find.text('磁链更新页'), findsOneWidget);
+  });
+
+  testWidgets('顶部下拉显示刷新指示器', (tester) async {
+    await _pumpHome(tester);
+
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, 700),
+      1000,
+    );
+    await tester.pump();
+
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('刷新并行重载三个分区第 1 页', (tester) async {
+    final adapter = await _pumpHome(
+      tester,
+      responseDelay: const Duration(milliseconds: 300),
+    );
+    final before = adapter.requests.length;
+
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    // 请求有 300ms 延迟：推进 100ms 后三个请求都应已发起且仍在途。
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final added = adapter.requests.skip(before).toList();
+    expect(added, hasLength(3));
+    expect(
+      added.where((request) => request.path == Endpoints.moviesRecommend),
+      hasLength(1),
+    );
+    final latestRequests = added
+        .where((request) => request.path == Endpoints.moviesLatest)
+        .toList();
+    expect(latestRequests, hasLength(2));
+    expect(
+      latestRequests
+          .map((request) => request.uri.queryParameters['filter_by'])
+          .toSet(),
+      {'can_play', 'magnets'},
+    );
+    for (final request in latestRequests) {
+      expect(request.uri.queryParameters['page'], '1');
+    }
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await refresh;
+    await tester.pump();
+  });
+
+  testWidgets('刷新进行中保留旧内容且不出现分区加载占位', (tester) async {
+    await _pumpHome(tester, responseDelay: const Duration(milliseconds: 300));
+
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pump();
+
+    expect(find.text('Home Movie'), findsWidgets);
+    expect(find.byKey(const Key('home-loading-recommends')), findsNothing);
+    expect(find.byKey(const Key('home-loading-latest')), findsNothing);
+    expect(find.byKey(const Key('home-loading-magnets')), findsNothing);
+    expect(find.text('重试'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await refresh;
+    await tester.pump();
+  });
+
+  testWidgets('刷新成功后三分区替换为新数据且换一组游标重置', (tester) async {
+    final adapter = await _pumpHome(tester);
+
+    // 先把最新上架换到第 2 页，使游标前进。
+    await tester.tap(find.byKey(const Key('home-latest-shuffle')));
+    await _pumpRequest(tester);
+
+    final freshLatest = [
+      {
+        'id': 'fresh-latest',
+        'number': 'F-1',
+        'title': 'Fresh Latest',
+        'cover_url': 'fresh.jpg',
+      },
+    ];
+    final freshMagnet = [
+      {
+        'id': 'fresh-magnet',
+        'number': 'FM-1',
+        'title': 'Fresh Magnet',
+        'cover_url': 'fresh-magnet.jpg',
+      },
+    ];
+    // latest 与 magnets 并发请求共用 path，两个响应各命中一个分区；
+    // 两个标题同时出现即证明两个分区都完成了替换。
+    adapter.enqueueSequence(Endpoints.moviesLatest, [
+      _moviesBody(freshLatest),
+      _moviesBody(freshMagnet),
+    ]);
+    adapter.enqueue(
+      Endpoints.moviesRecommend,
+      _moviesBody([
+        {
+          'id': 'fresh-recommend',
+          'number': 'FR-1',
+          'title': 'Fresh Recommend',
+          'cover_url': 'fresh-recommend.jpg',
+        },
+      ]),
+    );
+
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await refresh;
+
+    expect(find.text('Fresh Latest'), findsOneWidget);
+    expect(find.text('Fresh Magnet'), findsOneWidget);
+    expect(find.text('Fresh Recommend'), findsOneWidget);
+
+    // 刷新后游标已重置：换一组再次请求第 2 页。
+    final before = adapter.requests.length;
+    await tester.tap(find.byKey(const Key('home-latest-shuffle')));
+    await _pumpRequest(tester);
+    final added = adapter.requests.skip(before).toList();
+    expect(added.single.uri.queryParameters['page'], '2');
+  });
+
+  testWidgets('刷新失败保留旧内容并提示刷新失败', (tester) async {
+    final adapter = await _pumpHome(tester);
+
+    adapter.enqueueSequence(Endpoints.moviesLatest, [
+      {'success': 0, 'message': 'network'},
+      {'success': 0, 'message': 'network'},
+    ]);
+    adapter.enqueue(
+      Endpoints.moviesRecommend,
+      _moviesBody([
+        {
+          'id': 'fresh-recommend',
+          'number': 'FR-1',
+          'title': 'Fresh Recommend',
+          'cover_url': 'fresh-recommend.jpg',
+        },
+      ]),
+    );
+
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await refresh;
+    await tester.pump();
+
+    expect(find.text('刷新失败，请重试'), findsOneWidget);
+    // 两个 moviesLatest 分区（最新上架/近期磁链更新）均保留刷新前的同一份数据。
+    expect(find.text('Home Movie'), findsNWidgets(2));
+    expect(find.text('重试'), findsNothing);
+    expect(find.text('Fresh Recommend'), findsOneWidget);
+  });
+
+  testWidgets('刷新进行中换一组按钮不可用', (tester) async {
+    await _pumpHome(tester, responseDelay: const Duration(milliseconds: 300));
+
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const Key('home-latest-shuffle')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const Key('home-magnets-shuffle')))
+          .onPressed,
+      isNull,
+    );
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await refresh;
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const Key('home-latest-shuffle')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('刷新进行中重复触发不重复请求', (tester) async {
+    final adapter = await _pumpHome(
+      tester,
+      responseDelay: const Duration(milliseconds: 300),
+    );
+    final before = adapter.requests.length;
+    final indicator = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator),
+    );
+
+    final first = indicator.onRefresh();
+    final second = indicator.onRefresh();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await Future.wait([first, second]);
+
+    expect(adapter.requests.length - before, 3);
+  });
+
+  testWidgets('内容不足一屏时仍可下拉触发刷新', (tester) async {
+    await _pumpHome(
+      tester,
+      recommends: const [],
+      latestBodies: [_moviesBody(const []), _moviesBody(const [])],
+    );
+
+    final scrollView = tester.widget<CustomScrollView>(
+      find.byType(CustomScrollView),
+    );
+    expect(scrollView.physics, isA<AlwaysScrollableScrollPhysics>());
+
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, 700),
+      1000,
+    );
+    await tester.pump();
+
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
   });
 }

@@ -15,12 +15,12 @@ class _Fixture {
   final ReviewsService service;
 }
 
-Future<_Fixture> _createFixture() async {
+Future<_Fixture> _createFixture({void Function()? onAuthError}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final dm = await DomainManager.load(prefs);
   final dio = Dio(BaseOptions(baseUrl: 'https://jdforrepam.com'));
-  dio.interceptors.add(ResponseInterceptor(onAuthError: () {}));
+  dio.interceptors.add(ResponseInterceptor(onAuthError: onAuthError ?? () {}));
   final api = ApiClient.forTest(dio: dio, domainManager: dm);
   final adapter = FakeAdapter();
   dio.httpClientAdapter = adapter;
@@ -121,5 +121,72 @@ void main() {
 
     expect(result.items, isEmpty);
     expect(result.totalPages, 1);
+  });
+
+  test('discover 请求无查询参数并解析 movie', () async {
+    final fixture = await _createFixture();
+    fixture.adapter.enqueue(Endpoints.reviewsDiscover, _response(2));
+
+    final reviews = await fixture.service.getDiscoverReviews();
+
+    final request = fixture.adapter.requests.single;
+    expect(request.path, Endpoints.reviewsDiscover);
+    expect(request.queryParameters, isEmpty);
+    expect(reviews, hasLength(2));
+    expect(reviews.first.author?.name, '作者0');
+    expect(reviews.first.movie?.number, 'ABC-000');
+    expect(reviews.first.movie?.title, '影片0');
+  });
+
+  test('discover 兼容 items 数组键', () async {
+    final fixture = await _createFixture();
+    fixture.adapter.enqueue(Endpoints.reviewsDiscover, {
+      'success': 1,
+      'data': {
+        'items': [
+          {
+            'id': 9,
+            'username': '随机作者',
+            'content': '随机内容',
+            'score': 4,
+            'likes_count': 3,
+            'movie': {'id': 'm9', 'number': 'XYZ-009'},
+          },
+        ],
+      },
+    });
+
+    final reviews = await fixture.service.getDiscoverReviews();
+
+    expect(reviews, hasLength(1));
+    expect(reviews.single.author?.name, '随机作者');
+    expect(reviews.single.movie?.number, 'XYZ-009');
+  });
+
+  test('discover 请求错误向上抛出', () async {
+    final fixture = await _createFixture();
+    fixture.adapter.enqueue(Endpoints.reviewsDiscover, {
+      'success': 0,
+      'action': 'JWTVerificationError',
+      'message': '请登录帐号',
+    });
+
+    expect(fixture.service.getDiscoverReviews(), throwsA(isA<DioException>()));
+  });
+
+  test('discover 鉴权失败统一触发全局鉴权处理', () async {
+    var authErrorCount = 0;
+    final fixture = await _createFixture(onAuthError: () => authErrorCount++);
+    fixture.adapter.enqueue(Endpoints.reviewsDiscover, {
+      'success': 0,
+      'action': 'JWTVerificationError',
+      'message': '请登录帐号',
+    });
+
+    await expectLater(
+      fixture.service.getDiscoverReviews(),
+      throwsA(isA<DioException>()),
+    );
+    expect(authErrorCount, 1);
   });
 }
