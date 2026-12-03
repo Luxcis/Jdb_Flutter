@@ -159,6 +159,17 @@ void main() {
       '新关键词',
     );
   });
+
+  testWidgets('高级检索路由可渲染', (tester) async {
+    await tester.pumpWidget(
+      await _buildApp(initialLocation: AppRoutes.advancedSearch),
+    );
+    await tester.pump();
+
+    expect(find.text('高级检索'), findsAtLeastNWidgets(1));
+    expect(find.text('重置'), findsOneWidget);
+    expect(find.text('搜索'), findsOneWidget);
+  });
 }
 
 MagnetSearchSort _magnetSortSelection(WidgetTester tester) => tester

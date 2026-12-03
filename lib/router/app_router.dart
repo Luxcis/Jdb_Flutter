@@ -14,6 +14,7 @@ import 'package:jade/features/movie_detail/index.dart';
 import 'package:jade/features/makers/index.dart';
 import 'package:jade/features/directors/index.dart';
 import 'package:jade/features/search/index.dart';
+import 'package:jade/features/advanced_search/index.dart';
 import 'package:jade/features/auth/index.dart';
 import 'package:jade/features/startup/index.dart';
 import 'package:jade/features/reviews/index.dart';
@@ -184,6 +185,48 @@ class AppRouter {
             key: ValueKey(state.uri),
             query: state.uri.queryParameters['q']!.trim(),
           ),
+        ),
+        GoRoute(
+          path: 'advanced',
+          builder: (c, s) => const AdvancedSearchScreen(),
+          routes: [
+            GoRoute(
+              path: 'results',
+              builder: (context, state) {
+                final extra = state.extra;
+                final args = extra is AdvancedSearchResultsArgs ? extra : null;
+                return AdvancedSearchResultsScreen(
+                  query:
+                      args?.query ??
+                      AdvancedSearchQuery.fromRouteQuery(
+                        state.uri.queryParameters,
+                      ),
+                  onQueryChanged: args?.onQueryChanged,
+                );
+              },
+            ),
+            GoRoute(
+              path: 'picker',
+              builder: (context, state) {
+                final extra = state.extra;
+                if (extra is AdvancedSearchPickerArgs) {
+                  return AdvancedSearchPickerScreen(
+                    kind: extra.kind,
+                    type: extra.type,
+                    selected: extra.selected,
+                  );
+                }
+                return AdvancedSearchPickerScreen(
+                  kind: AdvancedSearchKind.fromValue(
+                    state.uri.queryParameters['kind'],
+                  ),
+                  type:
+                      int.tryParse(state.uri.queryParameters['type'] ?? '') ??
+                      AdvancedSearchType.censored.value,
+                );
+              },
+            ),
+          ],
         ),
       ],
     ),

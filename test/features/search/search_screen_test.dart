@@ -513,6 +513,37 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+
+  testWidgets('顶部输入框右侧的高级检索图标进入高级检索页', (tester) async {
+    final store = await _storeWithHistory(const []);
+    final router = GoRouter(
+      initialLocation: AppRoutes.search,
+      routes: [
+        GoRoute(
+          path: AppRoutes.search,
+          builder: (_, _) =>
+              SearchScreen(historyStore: store, recentKeywords: const []),
+          routes: [
+            GoRoute(
+              path: 'advanced',
+              builder: (_, _) => const Scaffold(body: Text('高级检索页')),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pump();
+
+    expect(find.byTooltip('高级检索'), findsOneWidget);
+    await tester.tap(find.byTooltip('高级检索'));
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, AppRoutes.advancedSearch);
+    expect(find.text('高级检索页'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpSearchResults(

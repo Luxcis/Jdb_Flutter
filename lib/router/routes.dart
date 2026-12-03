@@ -14,6 +14,9 @@ class AppRoutes {
   static const String register = '/register';
   static const String search = '/search';
   static const String searchResults = '/search/results';
+  static const String advancedSearch = '/search/advanced';
+  static const String advancedSearchResults = '/search/advanced/results';
+  static const String advancedSearchPicker = '/search/advanced/picker';
   static const String actorDetail = '/actor/:id';
   static const String moviePreview = '/movie/:id/preview';
   static const String movieDetail = '/movie/:id';
