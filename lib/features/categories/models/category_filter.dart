@@ -64,10 +64,7 @@ class CategoryFilter {
       (year != null ? 1 : 0) +
       (duration != null ? 1 : 0) +
       (month != null ? 1 : 0) +
-      extraByCategory.values.fold(
-        0,
-        (total, values) => total + values.length,
-      );
+      extraByCategory.values.fold(0, (total, values) => total + values.length);
 
   static Map<String, Set<String>> _immutableExtras(
     Map<String, Set<String>> extras,
@@ -96,8 +93,7 @@ class CategoryFilter {
   }) {
     final selected = selectedValues(categoryId);
     if (selected.contains(value)) return true;
-    if (_singleSelectCategories.contains(categoryId) &&
-        selected.isNotEmpty) {
+    if (_singleSelectCategories.contains(categoryId) && selected.isNotEmpty) {
       return true;
     }
     return selectedCount < maxSelected;

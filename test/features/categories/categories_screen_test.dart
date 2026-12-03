@@ -1080,10 +1080,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('剧情'), findsOneWidget);
-    expect(
-      find.byKey(const Key('category-filter-search-empty')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('category-filter-search-empty')), findsNothing);
   });
 
   testWidgets('筛选面板收起再展开后搜索词清空', (tester) async {
@@ -1120,11 +1117,7 @@ void main() {
           categoryId: 'subject',
           tags: [
             for (var index = 1; index <= 6; index++)
-              CategoryTagItem(
-                id: 't$index',
-                name: '标签$index',
-                videosCount: 1,
-              ),
+              CategoryTagItem(id: 't$index', name: '标签$index', videosCount: 1),
           ],
         ),
       ];
@@ -1180,11 +1173,7 @@ void main() {
           categoryId: 'subject',
           tags: [
             for (var index = 1; index <= 4; index++)
-              CategoryTagItem(
-                id: 't$index',
-                name: '标签$index',
-                videosCount: 1,
-              ),
+              CategoryTagItem(id: 't$index', name: '标签$index', videosCount: 1),
           ],
         ),
         const CategoryTagGroup(
