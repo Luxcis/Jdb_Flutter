@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/endpoints.dart';
@@ -189,6 +190,47 @@ void main() {
 
     expect(find.text('三上悠亜'), findsOneWidget);
     expect(find.text('网络连接失败，请检查网络'), findsNothing);
+  });
+
+  testWidgets('长按演员名称弹出复制菜单，复制内容写入剪贴板', (tester) async {
+    final adapter = await setupAdapter();
+    enqueueActorDetail(adapter, hasCollected: false);
+    enqueueEmptyMovies(adapter);
+
+    final clipboardCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        clipboardCalls.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await pumpDetailPage(tester);
+
+    await tester.longPress(find.text('三上悠亜'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('搜索'), findsOneWidget);
+    expect(find.text('全选'), findsOneWidget);
+
+    await tester.tap(find.text('全选'));
+    await tester.pump();
+    await tester.tap(find.text('复制'));
+    await tester.pump();
+
+    final setData = clipboardCalls.singleWhere(
+      (call) => call.method == 'Clipboard.setData',
+    );
+    expect((setData.arguments as Map)['text'], '三上悠亜');
   });
 
   testWidgets('服务端返回中文 message 时错误态直接展示该文案', (tester) async {

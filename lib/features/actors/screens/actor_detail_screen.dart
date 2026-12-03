@@ -7,6 +7,7 @@ import 'package:jade/core/widgets/actor_avatar_image.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/core/widgets/favorite_button.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
+import 'package:jade/core/widgets/selectable_copy_search_text.dart';
 import 'package:jade/features/actors/services/actor_movie_controller.dart';
 import 'package:jade/features/actors/services/actor_service.dart';
 import 'package:jade/features/actors/widgets/actor_info_sheet.dart';
@@ -198,11 +199,9 @@ class _ActorDetailScreenState extends State<ActorDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        detail.name,
+                      _SelectableActorName(
+                        name: detail.name,
                         style: Theme.of(context).textTheme.titleLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 6),
                       Text('出演过 ${detail.movieCount} 部影片'),
@@ -220,6 +219,51 @@ class _ActorDetailScreenState extends State<ActorDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 演员名称：单行展示，长按进入选择态并提供「复制 / 搜索 / 全选」菜单，
+/// 与影片详情页标题保持一致。
+class _SelectableActorName extends StatelessWidget {
+  const _SelectableActorName({required this.name, required this.style});
+
+  final String name;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final textDirection = Directionality.of(context);
+        final textScaler = MediaQuery.textScalerOf(context);
+        // 名称被省略号截断时，选区可能覆盖省略号之后的隐藏文本；
+        // 收敛为可见前缀，避免复制/搜索到不可见内容。
+        final painter = TextPainter(
+          text: TextSpan(text: name, style: style),
+          maxLines: 1,
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout(maxWidth: maxWidth);
+        final truncated = painter.didExceedMaxLines;
+        painter.dispose();
+        return SelectableCopySearchText(
+          text: name,
+          style: style,
+          maxLines: 1,
+          visiblePrefix: truncated
+              ? visiblePrefixOf(
+                  text: name,
+                  style: style,
+                  maxLines: 1,
+                  maxWidth: maxWidth,
+                  textDirection: textDirection,
+                  textScaler: textScaler,
+                )
+              : name,
+        );
+      },
     );
   }
 }
