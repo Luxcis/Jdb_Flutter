@@ -14,4 +14,6 @@ Magnet _$MagnetFromJson(Map<String, dynamic> json) => Magnet(
   isHighDefinition: json['is_high_definition'] as bool? ?? false,
   hasSubtitle: json['has_subtitle'] as bool? ?? false,
   filesCount: (json['files_count'] as num?)?.toInt() ?? 1,
+  type: json['type'] as String?,
+  url: json['url'] as String?,
 );

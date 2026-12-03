@@ -234,6 +234,8 @@ Map<String, dynamic> normalizeMagnetJson(Map<String, dynamic> json) {
     ),
     'has_subtitle': apiBool(json['has_subtitle'] ?? json['cnsub'], false),
     'files_count': apiInt(json['files_count'], 1),
+    'type': apiString(json['type']),
+    'url': _nonEmptyApiString(json['url']),
   };
 }
 

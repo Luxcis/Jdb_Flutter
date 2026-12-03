@@ -195,7 +195,7 @@ void _enqueueCompleteMovieDetail(
       },
     },
   });
-  adapter.enqueue('/api/v1/movies/m1/magnets', {
+  adapter.enqueue('/api/v2/movies/m1/magnets', {
     'success': 1,
     'data': {
       'magnets': [
@@ -205,6 +205,8 @@ void _enqueueCompleteMovieDetail(
           'size': 9910,
           'hd': true,
           'created_at': '2026-07-22',
+          'type': 'magnet',
+          'url': 'magnet:?xt=urn:btih:hash-1',
         },
         {
           'name': '第二条磁链',
@@ -212,6 +214,8 @@ void _enqueueCompleteMovieDetail(
           'size': 2048,
           'files_count': 2,
           'created_at': '2026-07-23',
+          'type': 'ed2k',
+          'url': 'ed2k://|file|hash-2|2147483648|HASH2|/',
         },
       ],
     },
@@ -303,7 +307,7 @@ Map<String, dynamic> _detailResponse({
 }
 
 void _enqueueMutationAncillaries(FakeAdapter adapter) {
-  adapter.enqueue('/api/v1/movies/m1/magnets', {
+  adapter.enqueue('/api/v2/movies/m1/magnets', {
     'success': 1,
     'data': {'magnets': <Map<String, dynamic>>[]},
   });
@@ -1969,6 +1973,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('测试磁链.torrent'), findsOneWidget);
     expect(find.text('高清'), findsOneWidget);
+    expect(find.text('ED2K'), findsOneWidget);
     expect(find.text('1 个文件 / 9.68 GB'), findsOneWidget);
     expect(find.text('2026-07-22'), findsOneWidget);
     expect(find.byIcon(Icons.file_download_outlined), findsNWidgets(2));
@@ -2488,7 +2493,7 @@ void main() {
     final adapter = await _setupApiClient();
     _enqueueMinimalDetail(adapter);
     adapter.enqueueSequence(
-      '/api/v1/movies/m1/magnets',
+      '/api/v2/movies/m1/magnets',
       [
         {'success': 0, 'message': '磁链失败'},
         {
@@ -2523,7 +2528,7 @@ void main() {
     expect(find.text('磁链重试成功'), findsOneWidget);
     expect(
       adapter.requests.where(
-        (request) => request.path == '/api/v1/movies/m1/magnets',
+        (request) => request.path == '/api/v2/movies/m1/magnets',
       ),
       hasLength(2),
     );
@@ -2542,7 +2547,7 @@ void main() {
   testWidgets('相关清单失败可独立重试且不重新请求主详情和磁链', (tester) async {
     final adapter = await _setupApiClient();
     _enqueueMinimalDetail(adapter);
-    adapter.enqueue('/api/v1/movies/m1/magnets', {
+    adapter.enqueue('/api/v2/movies/m1/magnets', {
       'success': 1,
       'data': {'magnets': <Map<String, dynamic>>[]},
     });
@@ -2589,7 +2594,7 @@ void main() {
     );
     expect(
       adapter.requests.where(
-        (request) => request.path == '/api/v1/movies/m1/magnets',
+        (request) => request.path == '/api/v2/movies/m1/magnets',
       ),
       hasLength(1),
     );
