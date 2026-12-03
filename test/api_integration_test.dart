@@ -556,8 +556,8 @@ void main() {
       expect(d.screenshots.length, 1);
     });
 
-    test('GET /api/v1/movies/{id}/magnets 解析真实字段类型', () async {
-      ok(adapter, '/api/v1/movies/m1/magnets', {
+    test('GET /api/v2/movies/{id}/magnets 解析真实字段类型', () async {
+      ok(adapter, '/api/v2/movies/m1/magnets', {
         'magnets': [
           {
             'name': 'movie.torrent',
@@ -565,15 +565,33 @@ void main() {
             'size': 9910,
             'hd': true,
             'created_at': '2026-07-22',
+            'type': 'magnet',
+            'url': 'magnet:?xt=urn:btih:hash-1',
+          },
+          {
+            'name': 'kv-286-fhd-02.mp4 LTX',
+            'hash': '3beb4b3b00080068e5db179d19db53ea',
+            'size': 9083,
+            'cnsub': false,
+            'hd': true,
+            'files_count': 1,
+            'created_at': '2026-11-24',
+            'type': 'ed2k',
+            'url':
+                'ed2k://|file|kv-286-fhd-02.mp4%20LTX|9524628524|'
+                '3BEB4B3B00080068E5DB179D19DB53EA|/',
           },
         ],
       });
 
       final magnets = await svc.getMagnets('m1');
 
-      expect(adapter.requests.last.path, '/api/v1/movies/m1/magnets');
-      expect(magnets.single.size, '9.68 GB');
-      expect(magnets.single.isHighDefinition, isTrue);
+      expect(adapter.requests.last.path, '/api/v2/movies/m1/magnets');
+      expect(magnets.first.size, '9.68 GB');
+      expect(magnets.first.isHighDefinition, isTrue);
+      expect(magnets.first.isEd2k, isFalse);
+      expect(magnets.last.isEd2k, isTrue);
+      expect(magnets.last.url, startsWith('ed2k://'));
     });
 
     test('GET /api/v1/lists/related 携带 movie_id 并解析统计字段', () async {
@@ -705,7 +723,7 @@ void main() {
     });
 
     test('getMagnets 空列表容错', () async {
-      ok(adapter, '/api/v1/movies/m1/magnets', []);
+      ok(adapter, '/api/v2/movies/m1/magnets', []);
       final list = await svc.getMagnets('m1');
       expect(list, isEmpty);
     });

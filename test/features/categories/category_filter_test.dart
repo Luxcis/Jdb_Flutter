@@ -134,4 +134,39 @@ void main() {
     expect(group.tags.single.id, '23');
     expect(group.tags.single.videosCount, 12);
   });
+
+  test('已选数量统计单选组与动态多选组', () {
+    expect(const CategoryFilter().selectedCount, 0);
+
+    final filter = const CategoryFilter()
+        .toggle('main', 'm')
+        .toggle('year', '2024')
+        .toggle('duration', '60')
+        .toggle('month', '01')
+        .toggle('subject', '23')
+        .toggle('subject', '51');
+
+    expect(filter.selectedCount, 6);
+    expect(filter.toggle('subject', '23').selectedCount, 5);
+  });
+
+  test('切换是否超过选择上限', () {
+    final filter = const CategoryFilter()
+        .toggle('main', 'm')
+        .toggle('year', '2024')
+        .toggle('duration', '60')
+        .toggle('month', '01')
+        .toggle('subject', '23');
+
+    expect(filter.selectedCount, 5);
+    expect(filter.canToggle('subject', '51'), isFalse);
+    expect(filter.canToggle('series', '99'), isFalse);
+    expect(filter.canToggle('subject', '23'), isTrue);
+    expect(filter.canToggle('year', '2025'), isTrue);
+    expect(filter.canToggle('main', 'p'), isTrue);
+
+    final belowLimit = filter.toggle('subject', '23');
+    expect(belowLimit.selectedCount, 4);
+    expect(belowLimit.canToggle('subject', '51'), isTrue);
+  });
 }

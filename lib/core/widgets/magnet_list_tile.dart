@@ -2,23 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jade/core/models/magnet.dart';
 
-/// Displays a magnet entry and copies its complete URI when tapped.
+/// Displays a download entry (magnet or ed2k) and copies its complete URI
+/// when tapped.
 class MagnetListTile extends StatelessWidget {
   const MagnetListTile({super.key, required this.magnet});
 
   final Magnet magnet;
 
-  String get _magnetUri {
+  String get _linkUri {
+    final url = magnet.url?.trim();
+    if (url != null && url.isNotEmpty) return url;
     final hash = magnet.hash.trim();
     return hash.startsWith('magnet:?') ? hash : 'magnet:?xt=urn:btih:$hash';
   }
 
+  String get _copiedMessage => magnet.isEd2k ? 'ED2K 链接已复制' : '磁力链接已复制';
+
   Future<void> _copyMagnet(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: _magnetUri));
+    await Clipboard.setData(ClipboardData(text: _linkUri));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('磁力链接已复制')));
+      ..showSnackBar(SnackBar(content: Text(_copiedMessage)));
   }
 
   @override
@@ -30,7 +35,9 @@ class MagnetListTile extends StatelessWidget {
     ].join(' / ');
     return Semantics(
       button: true,
-      label: '复制磁力链接 ${magnet.title ?? magnet.hash}',
+      label: magnet.isEd2k
+          ? '复制 ED2K 链接 ${magnet.title ?? magnet.hash}'
+          : '复制磁力链接 ${magnet.title ?? magnet.hash}',
       child: InkWell(
         onTap: () => _copyMagnet(context),
         child: Padding(
@@ -62,6 +69,11 @@ class MagnetListTile extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  if (magnet.isEd2k)
+                    const _MagnetInfoBadge(
+                      label: 'ED2K',
+                      colorRole: _BadgeColorRole.teal,
+                    ),
                   if (magnet.isHighDefinition)
                     const _MagnetInfoBadge(label: '高清'),
                   if (magnet.hasSubtitle)
@@ -111,7 +123,7 @@ class MagnetListDivider extends StatelessWidget {
   );
 }
 
-enum _BadgeColorRole { blue, pink }
+enum _BadgeColorRole { blue, pink, teal }
 
 class _MagnetInfoBadge extends StatelessWidget {
   const _MagnetInfoBadge({
@@ -130,6 +142,7 @@ class _MagnetInfoBadge extends StatelessWidget {
         Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35),
       ),
       _BadgeColorRole.pink => (Colors.pink.shade600, Colors.pink.shade50),
+      _BadgeColorRole.teal => (Colors.teal.shade700, Colors.teal.shade50),
     };
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -47,6 +47,28 @@ class CategoryFilter {
   final CategorySort sort;
   final String orderBy;
 
+  /// 固定为单选的类别组。
+  static const Set<String> _singleSelectCategories = {
+    'main',
+    'year',
+    'duration',
+    'month',
+  };
+
+  /// 类别页每个 Tab 最多可选类别数量。
+  static const int maxSelectedTags = 5;
+
+  /// 全部已选类别数量（单选组与动态多选组合计）。
+  int get selectedCount =>
+      (main != null ? 1 : 0) +
+      (year != null ? 1 : 0) +
+      (duration != null ? 1 : 0) +
+      (month != null ? 1 : 0) +
+      extraByCategory.values.fold(
+        0,
+        (total, values) => total + values.length,
+      );
+
   static Map<String, Set<String>> _immutableExtras(
     Map<String, Set<String>> extras,
   ) => Map.unmodifiable({
@@ -66,8 +88,23 @@ class CategoryFilter {
     return Set.unmodifiable(extraByCategory[categoryId] ?? const {});
   }
 
+  /// 本次切换是否允许：取消与单选组内替换不增加数量，其余按上限判断。
+  bool canToggle(
+    String categoryId,
+    String value, {
+    int maxSelected = maxSelectedTags,
+  }) {
+    final selected = selectedValues(categoryId);
+    if (selected.contains(value)) return true;
+    if (_singleSelectCategories.contains(categoryId) &&
+        selected.isNotEmpty) {
+      return true;
+    }
+    return selectedCount < maxSelected;
+  }
+
   CategoryFilter toggle(String categoryId, String value) {
-    if (const {'main', 'year', 'duration', 'month'}.contains(categoryId)) {
+    if (_singleSelectCategories.contains(categoryId)) {
       final selected = selectedValues(categoryId);
       final current = selected.isEmpty ? null : selected.first;
       return _copySingle(categoryId, current == value ? null : value);

@@ -29,7 +29,7 @@ class MovieDetailService {
   }
 
   Future<List<Magnet>> getMagnets(String id) async {
-    final resp = await _api.get('/api/v1/movies/$id/magnets');
+    final resp = await _api.get('/api/v2/movies/$id/magnets');
     return apiList(resp.data, const [
       'magnets',
       'items',

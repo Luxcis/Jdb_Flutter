@@ -431,6 +431,34 @@ void main() {
     expect(magnet.size, '9.68 GB');
     expect(magnet.publishDate, '2026-07-22');
     expect(magnet.isHighDefinition, isFalse);
+    expect(magnet.type, isNull);
+    expect(magnet.url, isNull);
+    expect(magnet.isEd2k, isFalse);
+  });
+
+  test('normalizeMagnetJson 映射 type/url 并识别 ed2k', () {
+    final magnet = Magnet.fromJson(
+      normalizeMagnetJson({
+        'name': 'kv-286-fhd-02.mp4 LTX',
+        'hash': '3beb4b3b00080068e5db179d19db53ea',
+        'size': 9083,
+        'cnsub': false,
+        'hd': true,
+        'files_count': 1,
+        'created_at': '2026-11-24',
+        'pikpak_url': 'https://keepshare.org/aa36p03v/ed2k',
+        'type': 'ed2k',
+        'url':
+            'ed2k://|file|kv-286-fhd-02.mp4%20LTX|9524628524|'
+            '3BEB4B3B00080068E5DB179D19DB53EA|/',
+      }),
+    );
+
+    expect(magnet.isEd2k, isTrue);
+    expect(magnet.type, 'ed2k');
+    expect(magnet.url, startsWith('ed2k://'));
+    expect(magnet.size, '8.87 GB');
+    expect(magnet.filesCount, 1);
   });
 
   group('normalizeArticleSummaryJson', () {

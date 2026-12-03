@@ -984,4 +984,370 @@ void main() {
     await _pumpPageTransition(tester);
     expect(await openAndScroll(0), closeTo(tab1Offset, 0.1));
   });
+
+  testWidgets('类别搜索实时过滤标签并隐藏无匹配分组', (tester) async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('category-filter-search-field')),
+      findsOneWidget,
+    );
+    final tagCallsBefore = source.tagTypes.length;
+    final movieRequestsBefore = source.movieRequests.length;
+
+    await tester.enterText(
+      find.byKey(const Key('category-filter-search-field')),
+      '剧情',
+    );
+    await tester.pump();
+
+    expect(find.widgetWithText(FilterChip, '剧情'), findsOneWidget);
+    expect(find.text('喜剧'), findsNothing);
+    expect(
+      find.byKey(const Key('category-filter-group-subject')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('category-filter-group-year')), findsNothing);
+    expect(find.text('2025'), findsNothing);
+    expect(source.tagTypes.length, tagCallsBefore);
+    expect(source.movieRequests.length, movieRequestsBefore);
+  });
+
+  testWidgets('类别搜索忽略 ASCII 大小写', (tester) async {
+    final source = _FakeSource()
+      ..tagsResult = [
+        const CategoryTagGroup(
+          category: '题材',
+          categoryId: 'subject',
+          tags: [
+            CategoryTagItem(id: 'vr', name: 'VR', videosCount: 1),
+            CategoryTagItem(id: '23', name: '剧情', videosCount: 1),
+          ],
+        ),
+      ];
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    await tester.enterText(
+      find.byKey(const Key('category-filter-search-field')),
+      'vr',
+    );
+    await tester.pump();
+
+    expect(find.text('VR'), findsOneWidget);
+    expect(find.text('剧情'), findsNothing);
+  });
+
+  testWidgets('类别搜索无匹配显示空状态且清除或删空恢复', (tester) async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    final field = find.byKey(const Key('category-filter-search-field'));
+    await tester.enterText(field, '不存在');
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('category-filter-search-empty')),
+      findsOneWidget,
+    );
+    expect(find.text('未找到匹配的类别'), findsOneWidget);
+    expect(field, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('category-filter-search-clear')));
+    await tester.pump();
+
+    expect(find.text('剧情'), findsOneWidget);
+    expect(find.text('喜剧'), findsOneWidget);
+
+    await tester.enterText(field, '不存在');
+    await tester.pump();
+    await tester.enterText(field, '');
+    await tester.pump();
+
+    expect(find.text('剧情'), findsOneWidget);
+    expect(
+      find.byKey(const Key('category-filter-search-empty')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('筛选面板收起再展开后搜索词清空', (tester) async {
+    await _pumpCategories(tester);
+
+    await tester.tap(find.byKey(const Key('categories-filter-button')));
+    await _pumpPageTransition(tester);
+    await tester.enterText(
+      find.byKey(const Key('category-filter-search-field')),
+      '剧情',
+    );
+    await tester.pump();
+    expect(find.text('喜剧'), findsNothing);
+
+    await tester.tapAt(const Offset(8, 8));
+    await _pumpPageTransition(tester);
+    expect(find.byKey(const Key('category-filter-list')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('categories-filter-button')));
+    await _pumpPageTransition(tester);
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('category-filter-search-field')),
+    );
+
+    expect(field.controller!.text, isEmpty);
+    expect(find.text('喜剧'), findsOneWidget);
+  });
+
+  testWidgets('已选满 5 个后新增被拦截并显示提示', (tester) async {
+    final source = _FakeSource()
+      ..tagsResult = [
+        CategoryTagGroup(
+          category: '题材',
+          categoryId: 'subject',
+          tags: [
+            for (var index = 1; index <= 6; index++)
+              CategoryTagItem(
+                id: 't$index',
+                name: '标签$index',
+                videosCount: 1,
+              ),
+          ],
+        ),
+      ];
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    for (var index = 1; index <= 4; index++) {
+      await tester.tap(find.byKey(Key('category-filter-subject-t$index')));
+      await tester.pump();
+    }
+    // 默认筛选已选中 main='m'，合计 5 个。
+    expect(controller.filter.selectedCount, 5);
+    final requestsBefore = source.movieRequests.length;
+
+    await tester.tap(find.byKey(const Key('category-filter-subject-t5')));
+    await tester.pump();
+
+    expect(find.text('最多选 5 个类别'), findsOneWidget);
+    expect(controller.filter.selectedValues('subject'), {
+      't1',
+      't2',
+      't3',
+      't4',
+    });
+    expect(source.movieRequests.length, requestsBefore);
+
+    await tester.tap(find.byKey(const Key('category-filter-subject-t2')));
+    await tester.pump();
+
+    expect(find.text('最多选 5 个类别'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('category-filter-subject-t5')));
+    await tester.pump();
+
+    expect(controller.filter.selectedValues('subject'), {
+      't1',
+      't3',
+      't4',
+      't5',
+    });
+    expect(controller.filter.selectedCount, 5);
+  });
+
+  testWidgets('单选组内替换已达上限时仍允许', (tester) async {
+    final source = _FakeSource()
+      ..tagsResult = [
+        CategoryTagGroup(
+          category: '题材',
+          categoryId: 'subject',
+          tags: [
+            for (var index = 1; index <= 4; index++)
+              CategoryTagItem(
+                id: 't$index',
+                name: '标签$index',
+                videosCount: 1,
+              ),
+          ],
+        ),
+        const CategoryTagGroup(
+          category: '年份',
+          categoryId: 'year',
+          tags: [
+            CategoryTagItem(id: '2024', name: '2024', videosCount: 1),
+            CategoryTagItem(id: '2025', name: '2025', videosCount: 1),
+          ],
+        ),
+      ];
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    for (var index = 1; index <= 3; index++) {
+      await tester.tap(find.byKey(Key('category-filter-subject-t$index')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('category-filter-year-2024')));
+    await tester.pump();
+    // main='m' + 3 个题材 + 年份 2024 = 5。
+    expect(controller.filter.selectedCount, 5);
+
+    await tester.tap(find.byKey(const Key('category-filter-year-2025')));
+    await tester.pump();
+
+    expect(find.text('最多选 5 个类别'), findsNothing);
+    expect(controller.filter.year, '2025');
+    expect(controller.filter.selectedCount, 5);
+  });
+
+  testWidgets('键盘弹出时筛选面板避让', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: CategoryFilterSheet(controller: controller),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('category-filter-search-field')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    final listBottom = tester
+        .getBottomLeft(find.byKey(const Key('category-filter-list')))
+        .dy;
+    expect(listBottom, lessThanOrEqualTo(844 - 200 + 0.1));
+  });
+
+  testWidgets('已选标签区展示全部已选并可单个取消', (tester) async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    // 默认 main='m' 已选，已选区显示“有磁链”与重置按钮。
+    expect(
+      find.byKey(const Key('category-filter-selected-main-m')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('category-filter-reset')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('category-filter-subject-23')));
+    await tester.pump();
+    expect(
+      find.byKey(const Key('category-filter-selected-subject-23')),
+      findsOneWidget,
+    );
+
+    // 搜索隐藏列表中的“剧情”，已选区仍展示该标签。
+    await tester.enterText(
+      find.byKey(const Key('category-filter-search-field')),
+      '2025',
+    );
+    await tester.pump();
+    expect(find.widgetWithText(FilterChip, '剧情'), findsNothing);
+    expect(
+      find.byKey(const Key('category-filter-selected-subject-23')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('category-filter-selected-subject-23')),
+        matching: find.byIcon(Icons.clear),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('category-filter-selected-subject-23')),
+      findsNothing,
+    );
+    expect(source.movieFilters.last, '0:t:m::::');
+  });
+
+  testWidgets('重置清空全部已选标签并保留排序', (tester) async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('category-filter-subject-23')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('category-sort-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('评分').last);
+    await tester.pump();
+    expect(controller.filter.sort, CategorySort.score);
+
+    await tester.tap(find.byKey(const Key('category-filter-reset')));
+    await tester.pump();
+
+    expect(controller.filter.selectedCount, 0);
+    expect(controller.filter.sort, CategorySort.score);
+    expect(find.byKey(const Key('category-filter-selected')), findsNothing);
+    expect(find.byKey(const Key('category-filter-reset')), findsNothing);
+    expect(source.movieRequests.last.filterBy, '0:t:::::');
+    expect(source.movieRequests.last.sort, CategorySort.score);
+  });
+
+  testWidgets('无已选标签时已选区隐藏', (tester) async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await tester.pumpWidget(_sheet(controller));
+    await tester.pump();
+
+    expect(find.byKey(const Key('category-filter-selected')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('category-filter-main-m')));
+    await tester.pump();
+
+    expect(controller.filter.selectedCount, 0);
+    expect(find.byKey(const Key('category-filter-selected')), findsNothing);
+    expect(find.byKey(const Key('category-filter-reset')), findsNothing);
+  });
 }
