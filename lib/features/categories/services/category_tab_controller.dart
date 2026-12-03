@@ -110,16 +110,30 @@ class CategoryTabController extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleFilter(String categoryId, String value) async {
-    if (_disposed) return;
+  /// 本次切换是否允许（用于 UI 即时提示，规则与 [toggleFilter] 一致）。
+  bool canToggleFilter(String categoryId, String value) =>
+      _filter.canToggle(categoryId, value);
+
+  /// 切换筛选并刷新；返回 false 表示已选满上限、本次选择被忽略。
+  Future<bool> toggleFilter(String categoryId, String value) async {
+    if (_disposed || !canToggleFilter(categoryId, value)) return false;
     _filter = _filter.toggle(categoryId, value);
     _notify();
     await movies.reloadWith(_fetchPage, preserveItems: true);
+    return true;
   }
 
   Future<void> changeSort(CategorySort sort) async {
     if (_disposed) return;
     _filter = _filter.copyWith(sort: sort);
+    _notify();
+    await movies.reloadWith(_fetchPage, preserveItems: true);
+  }
+
+  /// 清空当前 Tab 全部已选标签，保留排序方式与升降序。
+  Future<void> resetFilters() async {
+    if (_disposed || _filter.selectedCount == 0) return;
+    _filter = CategoryFilter(sort: _filter.sort, orderBy: _filter.orderBy);
     _notify();
     await movies.reloadWith(_fetchPage, preserveItems: true);
   }

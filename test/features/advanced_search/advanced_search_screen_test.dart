@@ -345,7 +345,12 @@ void main() {
     expect(dataSource.tagCalls, [0]);
 
     for (var index = 0; index < 6; index++) {
-      await tester.tap(find.text('标签$index'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('advanced-search-tag-list')),
+          matching: find.text('标签$index'),
+        ),
+      );
       await tester.pump();
     }
     await tester.tap(find.text('标签6'));
@@ -467,5 +472,267 @@ void main() {
       find.byKey(const Key('advanced-search-keyword')),
     );
     expect(keywordField.controller?.text, '');
+  });
+
+  const tagGroups = [
+    AdvancedSearchTagGroup(
+      category: '题材',
+      categoryId: 'subject',
+      tags: [
+        AdvancedSearchTagItem(id: '23', name: '剧情', videosCount: 1),
+        AdvancedSearchTagItem(id: '51', name: '喜剧', videosCount: 1),
+        AdvancedSearchTagItem(id: 'vr', name: 'VR', videosCount: 1),
+      ],
+    ),
+    AdvancedSearchTagGroup(
+      category: '年份',
+      categoryId: 'year',
+      tags: [
+        AdvancedSearchTagItem(id: '2025', name: '2025', videosCount: 1),
+      ],
+    ),
+  ];
+
+  FakeAdvancedSearchDataSource tagSource() =>
+      FakeAdvancedSearchDataSource(tagsHandler: (_) async => tagGroups);
+
+  testWidgets('类别弹层搜索实时过滤且不重复请求标签', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+    expect(dataSource.tagCalls, [0]);
+
+    final field = find.byKey(const Key('advanced-search-tag-search-field'));
+    expect(field, findsOneWidget);
+
+    await tester.enterText(field, '剧情');
+    await tester.pump();
+
+    expect(find.widgetWithText(FilterChip, '剧情'), findsOneWidget);
+    expect(find.text('喜剧'), findsNothing);
+    expect(find.text('VR'), findsNothing);
+    expect(find.text('2025'), findsNothing);
+    expect(dataSource.tagCalls, [0]);
+
+    await tester.enterText(field, '不存在');
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-search-empty')),
+      findsOneWidget,
+    );
+    expect(find.text('未找到匹配的类别'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('advanced-search-tag-search-clear')));
+    await tester.pump();
+
+    expect(find.text('喜剧'), findsOneWidget);
+    expect(find.text('VR'), findsOneWidget);
+    expect(find.text('2025'), findsOneWidget);
+    expect(dataSource.tagCalls, [0]);
+  });
+
+  testWidgets('类别弹层搜索忽略 ASCII 大小写', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-tag-search-field')),
+      'vr',
+    );
+    await tester.pump();
+
+    expect(find.text('VR'), findsOneWidget);
+    expect(find.text('剧情'), findsNothing);
+  });
+
+  testWidgets('类别弹层搜索不改变已选且再次打开清空搜索', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('喜剧'));
+    await tester.pump();
+
+    await tester.enterText(
+      find.byKey(const Key('advanced-search-tag-search-field')),
+      '剧情',
+    );
+    await tester.pump();
+    expect(find.widgetWithText(FilterChip, '喜剧'), findsNothing);
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected-51')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(InputChip, '喜剧'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('advanced-search-tag-search-field')),
+    );
+    expect(field.controller!.text, isEmpty);
+    expect(find.widgetWithText(FilterChip, '喜剧'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, '剧情'), findsOneWidget);
+  });
+
+  testWidgets('类别弹层键盘弹出时避让', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-search-field')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    final listBottom = tester
+        .getBottomLeft(find.byKey(const Key('advanced-search-tag-list')))
+        .dy;
+    expect(listBottom, lessThanOrEqualTo(2600 - 300 + 0.1));
+  });
+
+  testWidgets('类别弹层已选草稿 chips 可单个取消', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+
+    final list = find.byKey(const Key('advanced-search-tag-list'));
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('剧情')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('喜剧')),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected-23')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected-51')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('advanced-search-tag-selected-51')),
+        matching: find.byIcon(Icons.clear),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected-51')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected-23')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.descendant(
+              of: list,
+              matching: find.widgetWithText(FilterChip, '喜剧'),
+            ),
+          )
+          .selected,
+      isFalse,
+    );
+
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(InputChip, '剧情'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, '喜剧'), findsNothing);
+  });
+
+  testWidgets('类别弹层重置清空草稿且不关闭弹层', (tester) async {
+    final dataSource = tagSource();
+    await pumpForm(
+      tester,
+      screen: AdvancedSearchScreen(dataSource: dataSource),
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tags-entry')));
+    await tester.pumpAndSettle();
+
+    final list = find.byKey(const Key('advanced-search-tag-list'));
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('剧情')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('喜剧')),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('advanced-search-tag-reset')));
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('advanced-search-tag-selected')),
+      findsNothing,
+    );
+    expect(find.text('完成'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.descendant(
+              of: list,
+              matching: find.widgetWithText(FilterChip, '剧情'),
+            ),
+          )
+          .selected,
+      isFalse,
+    );
+
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('点选类别，可多选'), findsOneWidget);
+    expect(find.byType(InputChip), findsNothing);
   });
 }

@@ -37,6 +37,8 @@ class _TagSheet extends StatefulWidget {
 
 class _TagSheetState extends State<_TagSheet> {
   late final List<AdvancedSearchTagItem> _draft = List.of(widget.selected);
+  final _searchController = TextEditingController();
+  String _query = '';
   List<AdvancedSearchTagGroup> _groups = const [];
   bool _loading = true;
   Object? _error;
@@ -45,6 +47,12 @@ class _TagSheetState extends State<_TagSheet> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -71,6 +79,31 @@ class _TagSheetState extends State<_TagSheet> {
   bool _isSelected(AdvancedSearchTagItem item) =>
       _draft.any((selected) => selected.id == item.id);
 
+  /// 按搜索词过滤分组；保留原分组与组内标签顺序。
+  List<AdvancedSearchTagGroup> _filteredGroups() {
+    final needle = _query.trim().toLowerCase();
+    if (needle.isEmpty) return _groups;
+    return [
+      for (final group in _groups)
+        if (group.tags.any((tag) => tag.name.toLowerCase().contains(needle)))
+          AdvancedSearchTagGroup(
+            category: group.category,
+            categoryId: group.categoryId,
+            tags: [
+              for (final tag in group.tags)
+                if (tag.name.toLowerCase().contains(needle)) tag,
+            ],
+          ),
+    ];
+  }
+
+  void _clearSearch() {
+    setState(() {
+      _searchController.clear();
+      _query = '';
+    });
+  }
+
   void _toggle(AdvancedSearchTagItem item) {
     setState(() {
       final index = _draft.indexWhere((selected) => selected.id == item.id);
@@ -92,30 +125,105 @@ class _TagSheetState extends State<_TagSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-            child: Row(
-              children: [
-                Text('类别', style: theme.textTheme.titleLarge),
-                const SizedBox(width: 8),
-                Text(
-                  '可多选',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              child: Row(
+                children: [
+                  Text('类别', style: theme.textTheme.titleLarge),
+                  const SizedBox(width: 8),
+                  Text(
+                    '可多选',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(_draft),
+                    child: const Text('完成'),
+                  ),
+                ],
+              ),
+            ),
+            if (!_loading && _error == null && _groups.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  key: const Key('advanced-search-tag-search-field'),
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: InputDecoration(
+                    hintText: '搜索类别',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const Key('advanced-search-tag-search-clear'),
+                            tooltip: '清除',
+                            icon: const Icon(Icons.clear),
+                            onPressed: _clearSearch,
+                          ),
+                    isDense: true,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(_draft),
-                  child: const Text('完成'),
+              ),
+            if (_draft.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: const Key('advanced-search-tag-selected'),
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final item in _draft)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: InputChip(
+                                  key: Key(
+                                    'advanced-search-tag-selected-${item.id}',
+                                  ),
+                                  label: Text(item.name),
+                                  labelStyle: TextStyle(
+                                    color: theme.colorScheme.onPrimary,
+                                  ),
+                                  backgroundColor: theme.colorScheme.primary,
+                                  deleteIconColor: theme.colorScheme.onPrimary,
+                                  onDeleted: () => _toggle(item),
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('advanced-search-tag-reset'),
+                      onPressed: () => setState(_draft.clear),
+                      child: const Text('重置'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(child: _buildBody(theme)),
-        ],
+              ),
+            Expanded(child: _buildBody(theme)),
+          ],
+        ),
       ),
     );
   }
@@ -136,12 +244,20 @@ class _TagSheetState extends State<_TagSheet> {
     if (_groups.isEmpty) {
       return const Center(child: Text('暂无类别'));
     }
+    final groups = _filteredGroups();
+    if (groups.isEmpty) {
+      return const Center(
+        key: Key('advanced-search-tag-search-empty'),
+        child: Text('未找到匹配的类别'),
+      );
+    }
     return ListView.separated(
+      key: const Key('advanced-search-tag-list'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: _groups.length,
+      itemCount: groups.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final group = _groups[index];
+        final group = groups[index];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

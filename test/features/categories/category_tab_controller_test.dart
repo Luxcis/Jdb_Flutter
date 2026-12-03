@@ -333,4 +333,69 @@ void main() {
     expect(controller.groups, isEmpty);
     expect(controller.tagsError, isNull);
   });
+
+  test('已选满 5 个后新增选择被忽略且不刷新', () async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await controller.toggleFilter('year', '2024');
+    await controller.toggleFilter('duration', '60');
+    await controller.toggleFilter('month', '01');
+    await controller.toggleFilter('subject', '23');
+    // 默认筛选已选中 main='m'，合计 5 个。
+    expect(controller.filter.selectedCount, 5);
+    final requestsBefore = source.movieRequests.length;
+
+    final applied = await controller.toggleFilter('subject', '51');
+
+    expect(applied, isFalse);
+    expect(controller.filter.selectedValues('subject'), {'23'});
+    expect(source.movieRequests.length, requestsBefore);
+  });
+
+  test('取消已选后可再选且单选组内替换不增加数量', () async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await controller.toggleFilter('year', '2024');
+    await controller.toggleFilter('duration', '60');
+    await controller.toggleFilter('month', '01');
+    await controller.toggleFilter('subject', '23');
+
+    expect(await controller.toggleFilter('year', '2025'), isTrue);
+    expect(controller.filter.year, '2025');
+    expect(controller.filter.selectedCount, 5);
+
+    expect(await controller.toggleFilter('subject', '51'), isFalse);
+    expect(await controller.toggleFilter('subject', '23'), isTrue);
+    expect(controller.filter.selectedCount, 4);
+    expect(await controller.toggleFilter('subject', '51'), isTrue);
+    expect(controller.filter.selectedCount, 5);
+  });
+
+  test('重置清空全部已选标签并保留排序', () async {
+    final source = _FakeSource();
+    final controller = CategoryTabController(type: 0, source: source);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await controller.toggleFilter('subject', '23');
+    await controller.toggleOrder();
+    await controller.changeSort(CategorySort.score);
+    expect(controller.filter.selectedCount, 2);
+    expect(controller.filter.sort, CategorySort.score);
+    expect(controller.filter.orderBy, 'asc');
+
+    await controller.resetFilters();
+
+    expect(controller.filter.selectedCount, 0);
+    expect(controller.filter.sort, CategorySort.score);
+    expect(controller.filter.orderBy, 'asc');
+    expect(source.movieRequests.last.filterBy, '0:t:::::');
+    expect(source.movieRequests.last.page, 1);
+  });
 }
