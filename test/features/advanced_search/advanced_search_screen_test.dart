@@ -487,9 +487,7 @@ void main() {
     AdvancedSearchTagGroup(
       category: '年份',
       categoryId: 'year',
-      tags: [
-        AdvancedSearchTagItem(id: '2025', name: '2025', videosCount: 1),
-      ],
+      tags: [AdvancedSearchTagItem(id: '2025', name: '2025', videosCount: 1)],
     ),
   ];
 
@@ -631,13 +629,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final list = find.byKey(const Key('advanced-search-tag-list'));
-    await tester.tap(
-      find.descendant(of: list, matching: find.text('剧情')),
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('剧情')));
     await tester.pump();
-    await tester.tap(
-      find.descendant(of: list, matching: find.text('喜剧')),
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('喜剧')));
     await tester.pump();
 
     expect(
@@ -695,13 +689,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final list = find.byKey(const Key('advanced-search-tag-list'));
-    await tester.tap(
-      find.descendant(of: list, matching: find.text('剧情')),
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('剧情')));
     await tester.pump();
-    await tester.tap(
-      find.descendant(of: list, matching: find.text('喜剧')),
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('喜剧')));
     await tester.pump();
 
     expect(
@@ -712,10 +702,7 @@ void main() {
     await tester.tap(find.byKey(const Key('advanced-search-tag-reset')));
     await tester.pump();
 
-    expect(
-      find.byKey(const Key('advanced-search-tag-selected')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('advanced-search-tag-selected')), findsNothing);
     expect(find.text('完成'), findsOneWidget);
     expect(
       tester

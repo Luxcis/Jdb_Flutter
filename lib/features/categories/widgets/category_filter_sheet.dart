@@ -190,10 +190,8 @@ class _CategoryFilterSheetState extends State<CategoryFilterSheet> {
                                     backgroundColor: theme.colorScheme.primary,
                                     deleteIconColor:
                                         theme.colorScheme.onPrimary,
-                                    onDeleted: () => _toggle(
-                                      entry.categoryId,
-                                      entry.tag.id,
-                                    ),
+                                    onDeleted: () =>
+                                        _toggle(entry.categoryId, entry.tag.id),
                                     visualDensity: VisualDensity.compact,
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
