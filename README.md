@@ -1,6 +1,6 @@
 # Jade
 
-**Jade** 是 JavDB 的第三方 Flutter 客户端，目标是实现官方客户端除付费、在线观影、广告之外的全部功能。项目包名为 `jade`，当前版本 `0.11.2`。
+**Jade** 是 JavDB 的第三方 Flutter 客户端，目标是实现官方客户端除付费、在线观影、广告之外的全部功能。 ![GitHub Release](https://img.shields.io/github/v/release/Luxcis/Jdb_Flutter)
 
 ## 特性
 
