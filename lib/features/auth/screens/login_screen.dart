@@ -2,11 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jade/core/device/login_device_info_service.dart';
+import 'package:jade/core/network/api_exception.dart';
 import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/core/storage/login_credential_store.dart';
 import 'package:jade/core/models/follow_tag.dart';
 import 'package:jade/core/providers/following_tags_provider.dart';
+import 'package:jade/features/auth/models/captcha_challenge.dart';
 import 'package:jade/features/auth/services/auth_session_service.dart';
 import 'package:provider/provider.dart';
 
@@ -27,11 +29,20 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _captchaCtrl = TextEditingController();
+  final _captchaFocus = FocusNode();
   late final LoginCredentialStore _credentialStore;
   var _usernameEdited = false;
   var _passwordEdited = false;
   var _loading = false;
   String? _error;
+
+  /// 最近一次成功获取的验证码；为 null 表示未获取成功。
+  CaptchaChallenge? _captcha;
+  var _captchaLoading = false;
+
+  /// 验证码请求代际：只接受最新一次请求的响应，避免并发刷新错序。
+  var _captchaRequestId = 0;
 
   @override
   void initState() {
@@ -39,6 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _credentialStore =
         widget.credentialStore ?? SecureLoginCredentialStore.createDefault();
     _restoreCredentials();
+    _loadCaptcha();
   }
 
   Future<void> _restoreCredentials() async {
@@ -60,10 +72,34 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// 获取（或刷新）验证码；旧请求的响应会被丢弃。
+  Future<void> _loadCaptcha() async {
+    final service = AuthSessionService.resolve();
+    if (service == null) return;
+    final requestId = ++_captchaRequestId;
+    setState(() => _captchaLoading = true);
+    try {
+      final captcha = await service.fetchCaptcha();
+      if (!mounted || requestId != _captchaRequestId) return;
+      setState(() {
+        _captchaLoading = false;
+        _captcha = captcha;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _captchaRequestId) return;
+      setState(() {
+        _captchaLoading = false;
+        _captcha = null;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passCtrl.dispose();
+    _captchaCtrl.dispose();
+    _captchaFocus.dispose();
     super.dispose();
   }
 
@@ -71,13 +107,23 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_loading) return;
     final service = AuthSessionService.resolve();
     if (service == null) return;
+    final username = _emailCtrl.text.trim();
+    final password = _passCtrl.text;
+    final captchaText = _captchaCtrl.text.trim();
+    if (captchaText.isEmpty) {
+      _showError('请输入验证码');
+      return;
+    }
+    final captcha = _captcha;
+    if (captcha == null) {
+      _showError('验证码尚未加载成功，请点击图片重试');
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final username = _emailCtrl.text.trim();
-      final password = _passCtrl.text;
       final deviceProvider =
           widget.deviceParametersProvider ??
           await LoginDeviceInfoService.createDefault();
@@ -85,6 +131,8 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = await service.login(
         username: username,
         password: password,
+        captchaKey: captcha.key,
+        captcha: captchaText,
         deviceParameters: deviceParameters.toMap(),
       );
       final token = data['token'];
@@ -127,16 +175,54 @@ class _LoginScreenState extends State<LoginScreen> {
       context.go(from.isNotEmpty ? Uri.decodeComponent(from) : '/home');
     } catch (error, stackTrace) {
       debugPrint('Login failed: $error\n$stackTrace');
-      _showError(_loginErrorMessage(error));
+      _handleLoginFailure(error);
     }
+  }
+
+  /// 登录失败处理：服务端业务错误会作废当前验证码并自动换图；
+  /// 纯网络类错误保留当前验证码，避免断网时图片消失。
+  void _handleLoginFailure(Object error) {
+    final message = _loginErrorMessage(error);
+    if (_serverError(error) != null) {
+      _captchaCtrl.clear();
+      _showError(message);
+      _loadCaptcha();
+      return;
+    }
+    _showError(message);
+  }
+
+  /// 提取服务端业务错误（action/message）。
+  ///
+  /// `ResponseInterceptor` 只把鉴权类 action 包装成 [ApiException]；其余
+  /// `success=0` 在非 200 状态下以原始 [DioException] 交给调用方，这里统一
+  /// 从响应体识别，保证服务端中文提示不被通用文案覆盖。
+  ({String? action, String? message})? _serverError(Object error) {
+    final apiError = userFacingApiException(error);
+    if (apiError != null) {
+      return (action: apiError.action, message: apiError.message);
+    }
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['success'] != 1) {
+        return (
+          action: data['action'] is String ? data['action'] as String : null,
+          message: data['message'] is String ? data['message'] as String : null,
+        );
+      }
+    }
+    return null;
   }
 
   /// 登录失败文案：优先服务端中文 message，网络类复用统一文案。
   String _loginErrorMessage(Object error) {
-    final apiError = userFacingApiException(error);
-    if (apiError != null) {
-      final message = apiError.message?.trim();
+    final serverError = _serverError(error);
+    if (serverError != null) {
+      final message = serverError.message?.trim();
       if (message != null && message.isNotEmpty) return message;
+      if (serverError.action == ApiErrorActions.invalidCaptcha) {
+        return '验证码错误，请重新输入';
+      }
       return '登录失败，请重试';
     }
     if (error is TypeError) {
@@ -221,12 +307,32 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _passCtrl,
                       onChanged: (_) => _passwordEdited = true,
                       obscureText: true,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _login(),
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) => _captchaFocus.requestFocus(),
                       decoration: const InputDecoration(
                         labelText: '密码',
                         border: OutlineInputBorder(),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _captchaCtrl,
+                            focusNode: _captchaFocus,
+                            keyboardType: TextInputType.visiblePassword,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _login(),
+                            decoration: const InputDecoration(
+                              labelText: '验证码',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildCaptchaImage(context),
+                      ],
                     ),
                     const SizedBox(height: 24),
                     SizedBox(
@@ -271,6 +377,63 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 验证码图片区域：加载中显示占位，未获取成功显示「点击重试」；点击刷新。
+  Widget _buildCaptchaImage(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final captcha = _captcha;
+    Widget child;
+    if (_captchaLoading) {
+      child = const SizedBox(
+        height: 18,
+        width: 18,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    } else if (captcha != null) {
+      child = Image.memory(
+        captcha.imageBytes,
+        height: 52,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) =>
+            _captchaPlaceholder(colorScheme, '点击重试'),
+      );
+    } else {
+      child = _captchaPlaceholder(colorScheme, '获取失败\n点击重试');
+    }
+    return Semantics(
+      button: true,
+      label: '刷新验证码',
+      child: SizedBox(
+        key: const Key('login-captcha-image'),
+        height: 56,
+        width: 128,
+        child: InkWell(
+          onTap: _captchaLoading ? null : _loadCaptcha,
+          borderRadius: BorderRadius.circular(4),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(color: colorScheme.outline),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _captchaPlaceholder(ColorScheme colorScheme, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 12, color: colorScheme.error),
       ),
     );
   }

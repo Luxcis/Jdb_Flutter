@@ -18,6 +18,8 @@ class Endpoints {
 
   // ── 认证 ──
   static const String sessions = '/api/v1/sessions';
+  // 动态图形验证码：POST 无请求体，返回 captcha_type/captcha_key/image(base64)/expires_in。
+  static const String authCaptcha = '/api/v1/auth/captcha';
 
   // ── 用户 (需 BearerAuth: /users GET, /users/additional) ──
   static const String users = '/api/v1/users';
