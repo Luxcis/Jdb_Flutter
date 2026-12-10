@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:jade/core/network/api_client.dart';
+import 'package:jade/core/network/api_data.dart';
 import 'package:jade/core/network/endpoints.dart';
+import 'package:jade/features/auth/models/captcha_challenge.dart';
 
-/// 认证会话数据服务：登录、注册取数统一入口（screen 不再直接触碰 ApiClient）。
+/// 认证会话数据服务：登录、注册、验证码取数统一入口（screen 不再直接触碰 ApiClient）。
 class AuthSessionService {
   AuthSessionService(this._api);
 
@@ -14,11 +16,23 @@ class AuthSessionService {
     null => null,
   };
 
+  /// 获取动态图形验证码。
+  ///
+  /// 接口无请求体；响应缺字段或图片解码失败时返回 null，由页面展示可重试占位。
+  Future<CaptchaChallenge?> fetchCaptcha() async {
+    final resp = await _api.post(Endpoints.authCaptcha);
+    final data = apiMap(resp.data);
+    if (data.isEmpty) return null;
+    return CaptchaChallenge.fromJson(data);
+  }
+
   /// 使用官方 multipart 参数发起登录，返回接口 `data`
   /// 字段（token / user / following_tags）。
   Future<Map<String, dynamic>> login({
     required String username,
     required String password,
+    required String captchaKey,
+    required String captcha,
     required Map<String, dynamic> deviceParameters,
   }) async {
     final resp = await _api.post(
@@ -26,6 +40,8 @@ class AuthSessionService {
       data: FormData.fromMap({
         'username': username,
         'password': password,
+        'captcha_key': captchaKey,
+        'captcha': captcha,
         ...deviceParameters,
       }),
     );

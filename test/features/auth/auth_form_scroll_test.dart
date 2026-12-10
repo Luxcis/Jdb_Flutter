@@ -3,10 +3,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jade/core/network/api_client.dart';
+import 'package:jade/core/network/endpoints.dart';
+import 'package:jade/core/network/testing/fake_adapter.dart';
 import 'package:jade/core/storage/login_credential_store.dart';
 import 'package:jade/features/auth/screens/login_screen.dart';
 import 'package:jade/features/auth/screens/register_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// 1x1 透明 GIF 的 base64，作为验证码接口的图片载荷。
+const _captchaImageBase64 =
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const _captchaResponse = <String, dynamic>{
+  'success': 1,
+  'data': {
+    'captcha_type': 'image',
+    'captcha_key': 'captcha-key-1',
+    'image': _captchaImageBase64,
+    'expires_in': 300,
+  },
+};
 
 final class _NullTokenProvider implements TokenProvider {
   @override
@@ -50,11 +65,14 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await ApiClient.create(
+    final api = await ApiClient.create(
       prefs: prefs,
       tokenProvider: _NullTokenProvider(),
       onAuthError: () {},
     );
+    final adapter = FakeAdapter();
+    adapter.enqueue(Endpoints.authCaptcha, _captchaResponse);
+    api.setAdapterForTest(adapter);
   });
 
   testWidgets('登录页在大字号与键盘弹起时可滚动到提交按钮且不溢出', (tester) async {

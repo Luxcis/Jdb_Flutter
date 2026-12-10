@@ -15,6 +15,20 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jade/core/storage/testing/in_memory_secure_store.dart';
 
+/// 1x1 透明 GIF 的 base64，作为验证码接口的图片载荷。
+const _captchaImageBase64 =
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const _captchaKey = 'captcha-key-1';
+const _captchaResponse = <String, dynamic>{
+  'success': 1,
+  'data': {
+    'captcha_type': 'image',
+    'captcha_key': _captchaKey,
+    'image': _captchaImageBase64,
+    'expires_in': 300,
+  },
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -46,6 +60,8 @@ void main() {
       'app_version_number': '1.9.35',
       'username': 'masked-user@example.invalid',
       'password': '  ********  ',
+      'captcha_key': _captchaKey,
+      'captcha': 'ab12',
     });
     expect(store.saveCalls, 1);
     expect(store.credentials.username, 'masked-user@example.invalid');
@@ -70,7 +86,10 @@ void main() {
       tester.widget<TextField>(fields.at(1)).controller!.text,
       'test-password',
     );
-    expect(subject.adapter.requests, isEmpty);
+    expect(
+      subject.adapter.requests.where((r) => r.path == Endpoints.sessions),
+      isEmpty,
+    );
   });
 
   testWidgets('仅保存用户名时密码框保持为空', (tester) async {
@@ -123,7 +142,10 @@ void main() {
 
     await _submitCredentials(tester, 'typed-user', 'typed-password');
 
-    expect(subject.adapter.requests, hasLength(1));
+    expect(
+      subject.adapter.requests.where((r) => r.path == Endpoints.sessions),
+      hasLength(1),
+    );
     expect(subject.auth.isLogged, isTrue);
     expect(subject.router.state.uri.path, '/home');
   });
@@ -204,6 +226,7 @@ Future<({AuthProvider auth, FakeAdapter adapter, GoRouter router})> _pumpLogin(
     onAuthError: () {},
   );
   final adapter = FakeAdapter();
+  adapter.enqueue(Endpoints.authCaptcha, _captchaResponse);
   adapter.enqueue(
     Endpoints.sessions,
     response ??
@@ -255,6 +278,7 @@ Future<void> _submitCredentials(
   final fields = find.byType(TextField);
   await tester.enterText(fields.at(0), username);
   await tester.enterText(fields.at(1), password);
+  await tester.enterText(fields.at(2), '  ab12  ');
   await tester.tap(find.widgetWithText(ElevatedButton, '登录'));
   await tester.pumpAndSettle();
 }

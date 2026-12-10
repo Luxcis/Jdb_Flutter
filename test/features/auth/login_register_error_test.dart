@@ -14,6 +14,19 @@ import 'package:jade/features/auth/screens/register_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 1x1 透明 GIF 的 base64，作为验证码接口的图片载荷。
+const _captchaImageBase64 =
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const _captchaResponse = <String, dynamic>{
+  'success': 1,
+  'data': {
+    'captcha_type': 'image',
+    'captcha_key': 'captcha-key-1',
+    'image': _captchaImageBase64,
+    'expires_in': 300,
+  },
+};
+
 class _MemoryCredentialStore implements LoginCredentialStore {
   SavedLoginCredentials credentials = const SavedLoginCredentials();
   var saveCalls = 0;
@@ -70,6 +83,7 @@ _pumpLoginWithResponse(
     onAuthError: () {},
   );
   final adapter = FakeAdapter();
+  adapter.enqueue(Endpoints.authCaptcha, _captchaResponse);
   adapter.enqueue(Endpoints.sessions, response, statusCode: statusCode);
   api.setAdapterForTest(adapter);
 
@@ -103,6 +117,7 @@ Future<void> _submitLogin(WidgetTester tester) async {
   final fields = find.byType(TextField);
   await tester.enterText(fields.at(0), 'user@example.invalid');
   await tester.enterText(fields.at(1), 'wrong-password');
+  await tester.enterText(fields.at(2), 'ab12');
   await tester.tap(find.widgetWithText(ElevatedButton, '登录'));
   await tester.pumpAndSettle();
 }

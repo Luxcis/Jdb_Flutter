@@ -26,4 +26,7 @@ class ApiErrorActions {
   static const String invalidSignature = 'InvalidSignature';
   static const String jwtVerificationError = 'JWTVerificationError';
   static const String nonExistentUser = 'NonExistentUser';
+
+  /// 登录验证码错误或不匹配。
+  static const String invalidCaptcha = 'InvalidCaptcha';
 }

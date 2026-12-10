@@ -263,6 +263,8 @@ void main() {
       'action': 'JWTVerificationError',
       'message': '请登录帐号',
     });
+    // 登录页进入时会自动获取验证码；这里预先 stub，避免定时器悬空。
+    adapter.enqueue(Endpoints.authCaptcha, {'success': 0, 'message': '服务繁忙'});
     final router = AppRouter.build(initialLocation: AppRoutes.luckyMovies);
     addTearDown(router.dispose);
 
@@ -289,6 +291,7 @@ void main() {
     expect(router.canPop(), isTrue);
     router.pop();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     await tester.pump();
 
     expect(router.state.uri.path, AppRoutes.luckyMovies);
