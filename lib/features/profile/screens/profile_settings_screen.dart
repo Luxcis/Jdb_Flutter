@@ -47,9 +47,13 @@ class ProfileSettingsScreen extends StatefulWidget {
 }
 
 class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
+  static const _versionTapWindow = Duration(seconds: 2);
+
   late final CacheService _cacheService;
   late final AppVersionService _appVersionService;
   late final UpdateCheckSession _updateCheckSession;
+  Timer? _versionTapTimer;
+  var _versionTapCount = 0;
   int? _cacheSizeBytes;
   String _appVersion = '…';
   var _checkingUpdate = false;
@@ -70,6 +74,33 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     unawaited(_loadCacheSize());
     unawaited(_loadAppVersion());
     unawaited(_loadAiTranslationStatus());
+  }
+
+  void _onVersionTap() {
+    final settings = context.read<SettingsProvider>();
+    if (settings.onlinePlaybackSettingVisible) return;
+    if (_versionTapCount == 0) {
+      _versionTapTimer = Timer(_versionTapWindow, _resetVersionTapCount);
+    }
+    _versionTapCount++;
+    if (_versionTapCount < 5) return;
+    _resetVersionTapCount();
+    unawaited(settings.revealOnlinePlaybackSetting());
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已显示在线播放设置')));
+  }
+
+  void _resetVersionTapCount() {
+    _versionTapTimer?.cancel();
+    _versionTapTimer = null;
+    _versionTapCount = 0;
+  }
+
+  @override
+  void dispose() {
+    _versionTapTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadCacheSize() async {
@@ -227,6 +258,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
     final dm = context.watch<DomainManager>();
     final themeMode = context.watch<ThemeProvider>().themeMode;
+    final onlinePlaybackSettingVisible = context.select<SettingsProvider, bool>(
+      (s) => s.onlinePlaybackSettingVisible,
+    );
+    final onlinePlaybackEnabled = context.select<SettingsProvider, bool>(
+      (s) => s.onlinePlaybackEnabled,
+    );
     final updateCheckButton = ListenableBuilder(
       listenable: _updateCheckSession,
       builder: (context, _) => _buildUpdateButton(_updateCheckSession.status),
@@ -280,11 +317,21 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         trailing: const Icon(Icons.chevron_right),
         onTap: _openAiTranslationSettings,
       ),
+      if (onlinePlaybackSettingVisible)
+        SwitchListTile(
+          key: const Key('online-playback-switch'),
+          secondary: const Icon(Icons.smart_display_outlined),
+          title: const Text('在线播放'),
+          subtitle: const Text('允许在影片详情页使用在线播放'),
+          value: onlinePlaybackEnabled,
+          onChanged: context.read<SettingsProvider>().setOnlinePlaybackEnabled,
+        ),
       ListTile(
         leading: const Icon(Icons.info_outline),
         title: const Text('当前版本'),
         subtitle: Text(_appVersion),
         trailing: updateCheckButton,
+        onTap: _onVersionTap,
       ),
     ];
     return Scaffold(

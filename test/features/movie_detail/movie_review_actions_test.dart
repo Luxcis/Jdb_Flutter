@@ -13,6 +13,7 @@ Future<void> pumpActions(
   VoidCallback? onWatched,
   VoidCallback? onDelete,
   VoidCallback? onSaveToList,
+  bool showOnlinePlay = true,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -26,6 +27,7 @@ Future<void> pumpActions(
           onWatched: onWatched ?? () {},
           onDelete: onDelete ?? () {},
           onSaveToList: onSaveToList ?? () {},
+          showOnlinePlay: showOnlinePlay,
         ),
       ),
     ),
@@ -311,5 +313,19 @@ void main() {
       deleteBackground('movie-save-to-list-button', context),
       isNot(error),
     );
+  });
+
+  testWidgets('关闭在线播放时隐藏按钮且其余按钮与顺序不变', (tester) async {
+    await pumpActions(tester, showOnlinePlay: false);
+
+    expect(find.byKey(const Key('movie-online-play-button')), findsNothing);
+    expect(buttonLabels(tester), ['想看', '看过', '存入清单']);
+
+    await pumpActions(
+      tester,
+      review: const Review(id: 'r1', status: 'want_watch'),
+      showOnlinePlay: false,
+    );
+    expect(buttonLabels(tester), ['删除想看', '看过', '存入清单']);
   });
 }

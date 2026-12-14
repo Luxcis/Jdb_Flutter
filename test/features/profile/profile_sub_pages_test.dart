@@ -506,4 +506,119 @@ void main() {
     expect(settings.githubProxy, '');
     expect(prefs.getString(StorageKeys.githubProxy), isNull);
   });
+
+  testWidgets('在线播放开关默认不可见，连点当前版本 5 次后显示并持久化', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(settings.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('online-playback-switch')), findsNothing);
+    expect(find.text('在线播放'), findsNothing);
+
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.text('当前版本'));
+      await tester.pump();
+    }
+    expect(find.byKey(const Key('online-playback-switch')), findsNothing);
+
+    await tester.tap(find.text('当前版本'));
+    await tester.pumpAndSettle();
+
+    expect(settings.onlinePlaybackSettingVisible, isTrue);
+    expect(prefs.getBool(StorageKeys.onlinePlaybackSettingVisible), isTrue);
+    expect(find.text('在线播放'), findsOneWidget);
+    expect(find.text('已显示在线播放设置'), findsOneWidget);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const Key('online-playback-switch')),
+          )
+          .value,
+      isTrue,
+    );
+  });
+
+  testWidgets('在线播放开关切换后持久化，重启后仍显示', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final first = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(first.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: first),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('当前版本'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('online-playback-switch')));
+    await tester.pump();
+
+    expect(first.onlinePlaybackEnabled, isFalse);
+    expect(prefs.getBool(StorageKeys.onlinePlaybackEnabled), isFalse);
+
+    // 模拟重启：以同一份 prefs 创建新的 Provider 与页面。
+    final restarted = await SettingsProvider.create(prefs);
+    addTearDown(restarted.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: restarted),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(restarted.onlinePlaybackSettingVisible, isTrue);
+    expect(find.text('在线播放'), findsOneWidget);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const Key('online-playback-switch')),
+          )
+          .value,
+      isFalse,
+    );
+  });
 }

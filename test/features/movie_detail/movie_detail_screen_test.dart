@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/network/testing/fake_adapter.dart';
+import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/core/widgets/actor_card.dart';
@@ -29,6 +30,7 @@ import 'package:jade/features/movie_detail/widgets/top_ranking_tile.dart';
 import 'package:jade/features/movie_detail/widgets/watched_review_sheet.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TokenProvider implements TokenProvider {
@@ -2914,5 +2916,36 @@ void main() {
 
     expect(find.text('评分: '), findsOneWidget);
     expect(find.byType(TopRankingTile), findsNothing);
+  });
+
+  testWidgets('关闭在线播放开关后详情页不显示在线播放按钮', (tester) async {
+    final adapter = await _setupApiClient();
+    _enqueueMinimalDetail(adapter);
+    adapter.enqueue('/api/v2/movies/m1/magnets', {
+      'success': 1,
+      'data': {'magnets': <Map<String, dynamic>>[]},
+    });
+    adapter.enqueue(Endpoints.listsRelated, {
+      'success': 1,
+      'data': {'lists': <Map<String, dynamic>>[]},
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    addTearDown(settings.dispose);
+    await settings.setOnlinePlaybackEnabled(false);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: const MaterialApp(home: MovieDetailScreen(id: 'm1')),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byKey(const Key('movie-online-play-button')), findsNothing);
+    expect(find.text('在线播放'), findsNothing);
+    expect(find.text('想看'), findsOneWidget);
+    expect(find.text('看过'), findsOneWidget);
+    expect(find.text('存入清单'), findsOneWidget);
   });
 }
