@@ -15,7 +15,6 @@ class MovieReviewActions extends StatelessWidget {
     required this.onWatched,
     required this.onDelete,
     required this.onSaveToList,
-    this.showOnlinePlay = true,
   });
 
   /// The current review state, or null when the movie is unmarked.
@@ -42,8 +41,6 @@ class MovieReviewActions extends StatelessWidget {
   /// Called when the movie is saved to a list.
   final VoidCallback onSaveToList;
 
-  final bool showOnlinePlay;
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -63,13 +60,12 @@ class MovieReviewActions extends StatelessWidget {
     );
     final status = review?.status;
     final buttons = <Widget>[
-      if (showOnlinePlay)
-        _ReviewActionButton(
-          buttonKey: const Key('movie-online-play-button'),
-          label: '在线播放',
-          onPressed: hasUsableMovieNumber(movieNumber) ? onOnlinePlay : null,
-          style: actionStyle,
-        ),
+      _ReviewActionButton(
+        buttonKey: const Key('movie-online-play-button'),
+        label: '在线播放',
+        onPressed: hasUsableMovieNumber(movieNumber) ? onOnlinePlay : null,
+        style: actionStyle,
+      ),
     ];
 
     if (status == 'want_watch') {

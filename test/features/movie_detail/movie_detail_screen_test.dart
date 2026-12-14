@@ -2918,7 +2918,7 @@ void main() {
     expect(find.byType(TopRankingTile), findsNothing);
   });
 
-  testWidgets('关闭在线播放开关后详情页不显示在线播放按钮', (tester) async {
+  testWidgets('未配置播放地址时点击在线播放弹出内置源抽屉', (tester) async {
     final adapter = await _setupApiClient();
     _enqueueMinimalDetail(adapter);
     adapter.enqueue('/api/v2/movies/m1/magnets', {
@@ -2932,7 +2932,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final settings = await SettingsProvider.create(prefs);
     addTearDown(settings.dispose);
-    await settings.setOnlinePlaybackEnabled(false);
 
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
@@ -2942,10 +2941,11 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byKey(const Key('movie-online-play-button')), findsNothing);
-    expect(find.text('在线播放'), findsNothing);
-    expect(find.text('想看'), findsOneWidget);
-    expect(find.text('看过'), findsOneWidget);
-    expect(find.text('存入清单'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('movie-online-play-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('选择在线播放源'), findsOneWidget);
+    expect(find.byKey(const Key('online-play-source-missav')), findsOneWidget);
   });
 }

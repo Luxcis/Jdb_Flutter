@@ -3,6 +3,7 @@ import 'package:jade/core/constants/app_constants.dart';
 import 'package:jade/core/network/domain_manager.dart';
 import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/core/utils/github_proxy.dart';
+import 'package:jade/core/utils/online_play_url.dart';
 
 /// 线路选择底部弹窗：自动 + 各域名单选行。
 class LinePickerSheet extends StatelessWidget {
@@ -181,6 +182,83 @@ class _CustomProxyDialogState extends State<CustomProxyDialog> {
           hintText: 'https://example.com/mirror/',
           errorText: _errorText,
         ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        TextButton(onPressed: _submit, child: const Text('确定')),
+      ],
+    );
+  }
+}
+
+/// 在线播放地址输入弹窗：确定后弹出规整后的模板；允许清空以清除配置。
+class OnlinePlayTemplateDialog extends StatefulWidget {
+  const OnlinePlayTemplateDialog({super.key, required this.initialValue});
+
+  final String initialValue;
+
+  @override
+  State<OnlinePlayTemplateDialog> createState() =>
+      _OnlinePlayTemplateDialogState();
+}
+
+class _OnlinePlayTemplateDialogState extends State<OnlinePlayTemplateDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty && !isValidOnlinePlayTemplate(value)) {
+      setState(() => _errorText = '请输入含 $onlinePlayNumberPlaceholder 的完整地址');
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('在线播放地址'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('online-playback-template-input'),
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            onChanged: (_) {
+              if (_errorText != null) setState(() => _errorText = null);
+            },
+            decoration: InputDecoration(
+              hintText: 'https://example.com/$onlinePlayNumberPlaceholder',
+              errorText: _errorText,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '$onlinePlayNumberPlaceholder 会替换为影片番号；留空则使用内置播放源。',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

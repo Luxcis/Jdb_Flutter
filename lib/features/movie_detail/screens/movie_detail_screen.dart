@@ -7,6 +7,8 @@ import 'package:jade/core/models/list_model.dart';
 import 'package:jade/core/models/magnet.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/network/api_exception.dart';
+import 'package:jade/core/providers/settings_provider.dart';
+import 'package:jade/core/utils/online_play_url.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
@@ -19,6 +21,7 @@ import 'package:jade/features/movie_detail/widgets/basic_info_widgets.dart';
 import 'package:jade/features/movie_detail/widgets/online_play_source_sheet.dart';
 import 'package:jade/features/movie_detail/widgets/save_to_list_sheet.dart';
 import 'package:jade/features/movie_detail/widgets/watched_review_sheet.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MovieDetailScreen extends StatefulWidget {
@@ -308,16 +311,26 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
-  /// 打开「在线播放」源选择抽屉；点选后用系统浏览器打开对应链接。
+  /// 打开「在线播放」：已配置自定义地址模板时按番号直接构造链接，
+  /// 否则弹出内置播放源抽屉；最终用系统浏览器打开。
   Future<void> _openOnlinePlaySheet() async {
     final detail = _detail;
     if (detail == null) return;
-    final url = await OnlinePlaySourceSheet.show(
-      context,
-      number: detail.number,
-    );
+    final template = _onlinePlaybackTemplateOrNull();
+    final url = template != null && template.isNotEmpty
+        ? resolveOnlinePlayUrl(template, detail.number)
+        : await OnlinePlaySourceSheet.show(context, number: detail.number);
     if (url == null || !mounted) return;
     await _launchOnlinePlayUrl(url);
+  }
+
+  /// 读取自定义播放地址模板；未装配 Provider 时返回 null（沿用内置源）。
+  String? _onlinePlaybackTemplateOrNull() {
+    try {
+      return context.read<SettingsProvider>().onlinePlaybackTemplate;
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   /// 用外部浏览器打开链接；调起失败时提示且不影响后续再次使用。

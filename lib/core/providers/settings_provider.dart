@@ -3,27 +3,31 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/core/utils/github_proxy.dart';
+import 'package:jade/core/utils/online_play_url.dart';
 
 class SettingsProvider extends ChangeNotifier {
   SettingsProvider._(this._prefs);
   final SharedPreferences _prefs;
   bool _blurMovieImages = true;
   String _githubProxy = '';
-  bool _onlinePlaybackEnabled = true;
+  String _onlinePlaybackTemplate = '';
   bool _onlinePlaybackSettingVisible = false;
 
   bool get blurMovieImages => _blurMovieImages;
   String get githubProxy => _githubProxy;
 
-  bool get onlinePlaybackEnabled => _onlinePlaybackEnabled;
+  /// 自定义在线播放地址模板；空串表示未配置，详情页沿用内置播放源。
+  String get onlinePlaybackTemplate => _onlinePlaybackTemplate;
   bool get onlinePlaybackSettingVisible => _onlinePlaybackSettingVisible;
 
   static Future<SettingsProvider> create(SharedPreferences prefs) async {
     final p = SettingsProvider._(prefs);
     p._blurMovieImages = prefs.getBool(StorageKeys.blurMovieImages) ?? true;
     p._githubProxy = prefs.getString(StorageKeys.githubProxy) ?? '';
-    p._onlinePlaybackEnabled =
-        prefs.getBool(StorageKeys.onlinePlaybackEnabled) ?? true;
+    final storedTemplate = prefs.getString(StorageKeys.onlinePlaybackTemplate);
+    p._onlinePlaybackTemplate = isValidOnlinePlayTemplate(storedTemplate ?? '')
+        ? normalizeOnlinePlayTemplate(storedTemplate!)
+        : '';
     p._onlinePlaybackSettingVisible =
         prefs.getBool(StorageKeys.onlinePlaybackSettingVisible) ?? false;
     return p;
@@ -35,10 +39,15 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setOnlinePlaybackEnabled(bool value) async {
-    if (_onlinePlaybackEnabled == value) return;
-    _onlinePlaybackEnabled = value;
-    await _prefs.setBool(StorageKeys.onlinePlaybackEnabled, value);
+  /// 保存在线播放地址模板；空串清除配置，非法模板忽略并保持现状。
+  Future<void> setOnlinePlaybackTemplate(String value) async {
+    final normalized = normalizeOnlinePlayTemplate(value);
+    if (normalized.isNotEmpty && !isValidOnlinePlayTemplate(normalized)) {
+      return;
+    }
+    if (_onlinePlaybackTemplate == normalized) return;
+    _onlinePlaybackTemplate = normalized;
+    await _prefs.setString(StorageKeys.onlinePlaybackTemplate, normalized);
     notifyListeners();
   }
 

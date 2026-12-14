@@ -261,8 +261,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final onlinePlaybackSettingVisible = context.select<SettingsProvider, bool>(
       (s) => s.onlinePlaybackSettingVisible,
     );
-    final onlinePlaybackEnabled = context.select<SettingsProvider, bool>(
-      (s) => s.onlinePlaybackEnabled,
+    final onlinePlaybackTemplate = context.select<SettingsProvider, String>(
+      (s) => s.onlinePlaybackTemplate,
     );
     final updateCheckButton = ListenableBuilder(
       listenable: _updateCheckSession,
@@ -318,13 +318,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         onTap: _openAiTranslationSettings,
       ),
       if (onlinePlaybackSettingVisible)
-        SwitchListTile(
-          key: const Key('online-playback-switch'),
-          secondary: const Icon(Icons.smart_display_outlined),
-          title: const Text('在线播放'),
-          subtitle: const Text('允许在影片详情页使用在线播放'),
-          value: onlinePlaybackEnabled,
-          onChanged: context.read<SettingsProvider>().setOnlinePlaybackEnabled,
+        ListTile(
+          key: const Key('online-playback-template'),
+          leading: const Icon(Icons.smart_display_outlined),
+          title: const Text('在线播放地址'),
+          subtitle: Text(
+            onlinePlaybackTemplate.isEmpty ? '未配置' : onlinePlaybackTemplate,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editOnlinePlaybackTemplate(),
         ),
       ListTile(
         leading: const Icon(Icons.info_outline),
@@ -427,6 +431,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       context: context,
       builder: (sheetContext) =>
           GithubProxyPickerSheet(settingsProvider: settingsProvider),
+    );
+  }
+
+  Future<void> _editOnlinePlaybackTemplate() async {
+    final settingsProvider = context.read<SettingsProvider>();
+    final template = await showDialog<String>(
+      context: context,
+      builder: (_) => OnlinePlayTemplateDialog(
+        initialValue: settingsProvider.onlinePlaybackTemplate,
+      ),
+    );
+    if (template == null || !mounted) return;
+    await settingsProvider.setOnlinePlaybackTemplate(template);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(template.trim().isEmpty ? '已清除播放地址' : '播放地址已保存')),
     );
   }
 }

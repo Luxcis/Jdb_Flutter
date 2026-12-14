@@ -507,7 +507,7 @@ void main() {
     expect(prefs.getString(StorageKeys.githubProxy), isNull);
   });
 
-  testWidgets('在线播放开关默认不可见，连点当前版本 5 次后显示并持久化', (tester) async {
+  testWidgets('在线播放地址默认不可见，连点当前版本 5 次后显示并持久化', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final settings = await SettingsProvider.create(prefs);
@@ -531,33 +531,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('online-playback-switch')), findsNothing);
-    expect(find.text('在线播放'), findsNothing);
+    expect(find.byKey(const Key('online-playback-template')), findsNothing);
+    expect(find.text('在线播放地址'), findsNothing);
 
     for (var i = 0; i < 4; i++) {
       await tester.tap(find.text('当前版本'));
       await tester.pump();
     }
-    expect(find.byKey(const Key('online-playback-switch')), findsNothing);
+    expect(find.byKey(const Key('online-playback-template')), findsNothing);
 
     await tester.tap(find.text('当前版本'));
     await tester.pumpAndSettle();
 
     expect(settings.onlinePlaybackSettingVisible, isTrue);
     expect(prefs.getBool(StorageKeys.onlinePlaybackSettingVisible), isTrue);
-    expect(find.text('在线播放'), findsOneWidget);
+    expect(find.text('在线播放地址'), findsOneWidget);
+    expect(find.text('未配置'), findsOneWidget);
     expect(find.text('已显示在线播放设置'), findsOneWidget);
-    expect(
-      tester
-          .widget<SwitchListTile>(
-            find.byKey(const Key('online-playback-switch')),
-          )
-          .value,
-      isTrue,
-    );
   });
 
-  testWidgets('在线播放开关切换后持久化，重启后仍显示', (tester) async {
+  testWidgets('在线播放地址输入并保存后持久化，重启后仍显示', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final first = await SettingsProvider.create(prefs);
@@ -587,11 +580,20 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('online-playback-switch')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('online-playback-template')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('online-playback-template-input')),
+      'https://example.com/v/{number}',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
 
-    expect(first.onlinePlaybackEnabled, isFalse);
-    expect(prefs.getBool(StorageKeys.onlinePlaybackEnabled), isFalse);
+    expect(first.onlinePlaybackTemplate, 'https://example.com/v/{number}');
+    expect(
+      prefs.getString(StorageKeys.onlinePlaybackTemplate),
+      'https://example.com/v/{number}',
+    );
 
     // 模拟重启：以同一份 prefs 创建新的 Provider 与页面。
     final restarted = await SettingsProvider.create(prefs);
@@ -611,14 +613,49 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(restarted.onlinePlaybackSettingVisible, isTrue);
-    expect(find.text('在线播放'), findsOneWidget);
-    expect(
-      tester
-          .widget<SwitchListTile>(
-            find.byKey(const Key('online-playback-switch')),
-          )
-          .value,
-      isFalse,
+    expect(restarted.onlinePlaybackTemplate, 'https://example.com/v/{number}');
+    expect(find.text('在线播放地址'), findsOneWidget);
+    expect(find.text('https://example.com/v/{number}'), findsOneWidget);
+  });
+
+  testWidgets('在线播放地址缺少占位符时提示错误且不保存', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackSettingVisible: true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(settings.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('online-playback-template')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('online-playback-template-input')),
+      'https://example.com/no-placeholder',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('请输入含 {number} 的完整地址'), findsOneWidget);
+    expect(find.text('在线播放地址'), findsWidgets);
+    expect(settings.onlinePlaybackTemplate, '');
+    expect(prefs.getString(StorageKeys.onlinePlaybackTemplate), isNull);
   });
 }
