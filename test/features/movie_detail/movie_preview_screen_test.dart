@@ -519,6 +519,89 @@ void main() {
       find.byKey(MoviePreviewControlsOverlay.headerOpacityKey),
       findsNothing,
     );
+    expect(playback.pauseCalls, 1);
+    expect(playback.disposeCalls, 1);
+  });
+
+  testWidgets('播放错误立即清理驱动，重试不会重复释放旧驱动', (tester) async {
+    final failedPlayback = _FakePlayback();
+    final successfulPlayback = _FakePlayback();
+    final playbacks = [failedPlayback, successfulPlayback];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MoviePreviewScreen(
+          args: _validArgs,
+          playbackFactory: (_) => playbacks.removeAt(0),
+          orientationSetter: (_) async {},
+          systemUiCoordinator: _testSystemUiCoordinator,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(failedPlayback.disposeCalls, 0);
+
+    failedPlayback.emit(
+      const MoviePreviewPlaybackState(
+        isInitialized: true,
+        errorDescription: 'media error',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('预告片播放失败'), findsOneWidget);
+    expect(failedPlayback.pauseCalls, 1);
+    expect(failedPlayback.disposeCalls, 1);
+
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+
+    expect(playbacks, isEmpty);
+    expect(failedPlayback.disposeCalls, 1);
+    expect(successfulPlayback.initializeCalls, 1);
+    expect(successfulPlayback.playCalls, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(successfulPlayback.disposeCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('连续进度更新不重建视频视图，仅更新时间和进度', (tester) async {
+    final playback = _FakePlayback(
+      initialState: const MoviePreviewPlaybackState(
+        isInitialized: true,
+        isPlaying: true,
+      ),
+    );
+    await _pumpPreviewPage(tester, playback);
+    expect(playback.buildViewCalls, 1);
+
+    playback.emit(
+      const MoviePreviewPlaybackState(
+        isInitialized: true,
+        isPlaying: true,
+        position: Duration(seconds: 30),
+        duration: Duration(minutes: 2),
+      ),
+    );
+    await tester.pump();
+
+    expect(playback.buildViewCalls, 1);
+    expect(find.text('00:30 / 02:00'), findsOneWidget);
+
+    playback.emit(
+      const MoviePreviewPlaybackState(
+        isInitialized: true,
+        isPlaying: true,
+        position: Duration(seconds: 45),
+        duration: Duration(minutes: 2),
+      ),
+    );
+    await tester.pump();
+
+    expect(playback.buildViewCalls, 1);
+    expect(find.text('00:45 / 02:00'), findsOneWidget);
   });
 
   testWidgets('进入页面设置沉浸模式，退出恢复默认双栏', (tester) async {
@@ -787,6 +870,7 @@ class _FakePlayback implements MoviePreviewPlayback {
   int playCalls = 0;
   int pauseCalls = 0;
   int disposeCalls = 0;
+  int buildViewCalls = 0;
   final List<double> rates = [];
 
   @override
@@ -794,6 +878,7 @@ class _FakePlayback implements MoviePreviewPlayback {
 
   @override
   Widget buildView() {
+    buildViewCalls++;
     return const ColoredBox(
       key: Key('fake-preview-video'),
       color: Colors.black,

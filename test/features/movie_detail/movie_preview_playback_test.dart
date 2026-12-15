@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/features/movie_detail/services/movie_preview_playback.dart';
@@ -15,11 +17,16 @@ class _FakePlatformPlayer extends PlatformPlayer {
   final Object? openError;
   final Object? disposeError;
   Object? seekError;
+  Completer<void>? openGate;
+  Completer<void>? seekGate;
   final events = <String>[];
   final opened = <({String uri, bool play})>[];
 
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
+    if (openGate != null) {
+      await openGate!.future;
+    }
     if (openError != null) {
       throw openError!;
     }
@@ -34,6 +41,9 @@ class _FakePlatformPlayer extends PlatformPlayer {
 
   @override
   Future<void> seek(Duration position) async {
+    if (seekGate != null) {
+      await seekGate!.future;
+    }
     if (seekError != null) {
       throw seekError!;
     }
@@ -189,6 +199,38 @@ void main() {
 
     expect(platform.events, ['play', 'pause', 'seek:30000']);
     await playback.dispose();
+  });
+
+  test('dispose 后迟到的 open 完成不会写入已释放状态', () async {
+    final platform = _FakePlatformPlayer()..openGate = Completer<void>();
+    final playback = _build(platform);
+    final state = playback.state;
+    final initialization = playback.initialize();
+    await pumpEventQueue();
+
+    await playback.dispose();
+    platform.openGate!.complete();
+    await initialization;
+    await pumpEventQueue();
+
+    expect(state.value.isInitialized, isFalse);
+    expect(platform.opened, hasLength(1));
+  });
+
+  test('dispose 后迟到的完成 seek 失败不会写入已释放状态', () async {
+    final platform = _FakePlatformPlayer()
+      ..seekGate = Completer<void>()
+      ..seekError = StateError('seek failed');
+    final playback = _build(platform);
+    await playback.initialize();
+
+    platform.completedController.add(true);
+    await pumpEventQueue();
+    await playback.dispose();
+    platform.seekGate!.complete();
+    await pumpEventQueue();
+
+    expect(playback.state.value.errorDescription, isNull);
   });
 
   test('dispose 幂等：只释放一次 Player 与状态', () async {

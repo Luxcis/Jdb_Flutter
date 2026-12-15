@@ -49,6 +49,16 @@ class MoviePreviewOperationManager {
     lease._wakelockLease = _wakelockCoordinator.acquire();
   }
 
+  /// 释放单个 lease 持有的屏幕常亮，保留方向与系统栏所有权。
+  ///
+  /// 播放失败后调用；重试成功时可以再次通过 [acquireWakelock] 获取。
+  void releaseWakelock(MoviePreviewOperationLease lease) {
+    final wakelockLease = lease._wakelockLease;
+    if (wakelockLease == null) return;
+    lease._wakelockLease = null;
+    unawaited(_ignoreErrors(wakelockLease.release()));
+  }
+
   /// 当方向锁定失败需要重试时，释放旧的方向 lease 并创建新的方向 lease，
   /// 同时保留原有的系统栏与 wakelock lease。
   MoviePreviewOperationLease replaceOrientationLease(
