@@ -60,6 +60,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('播放出错立即释放屏幕常亮，重试成功后重新获取', (tester) async {
+    final enabledCalls = <bool>[];
+    final coordinator = MoviePreviewWakelockCoordinator(
+      setWakelockEnabled: (enabled) async => enabledCalls.add(enabled),
+    );
+    final failedPlayback = _FakePlayback();
+    final successfulPlayback = _FakePlayback();
+    final playbacks = [failedPlayback, successfulPlayback];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MoviePreviewScreen(
+          args: _argsA,
+          playbackFactory: (_) => playbacks.removeAt(0),
+          orientationSetter: (_) async {},
+          wakelockCoordinator: coordinator,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(enabledCalls, [true]);
+
+    failedPlayback.emit(
+      const MoviePreviewPlaybackState(
+        isInitialized: true,
+        errorDescription: 'media error',
+      ),
+    );
+    await tester.pump();
+
+    expect(enabledCalls, [true, false]);
+    expect(failedPlayback.disposeCalls, 1);
+
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+
+    expect(playbacks, isEmpty);
+    expect(successfulPlayback.playCalls, 1);
+    expect(enabledCalls, [true, false, true]);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(enabledCalls.last, isFalse);
+    expect(failedPlayback.disposeCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('页面退出释放 wakelock 不等待视频控制器清理完成', (tester) async {
     final enabledCalls = <bool>[];
     final coordinator = MoviePreviewWakelockCoordinator(
@@ -165,6 +212,10 @@ class _FakePlayback implements MoviePreviewPlayback {
 
   @override
   Future<void> setRate(double rate) async {}
+
+  void emit(MoviePreviewPlaybackState state) {
+    _state.value = state;
+  }
 
   @override
   Future<void> dispose() async {

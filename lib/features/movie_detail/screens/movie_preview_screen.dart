@@ -53,6 +53,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
   late final MoviePreviewVolumeController _volumeController;
 
   _PlaybackSession? _session;
+  _PlaybackSession? _failedSession;
   MoviePreviewOperationLease? _operationLease;
   var _isLoading = true;
   var _hasError = false;
@@ -112,6 +113,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
     _lifecycleGeneration++;
     final session = _session;
     _session = null;
+    _failedSession = null;
     _operationLease = null;
     _orientationReady = false;
     unawaited(_operationManager.release());
@@ -143,26 +145,18 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
 
   Widget _buildPlaybackBody(_PlaybackSession session) {
     final playback = session.playback;
-    return ValueListenableBuilder<MoviePreviewPlaybackState>(
-      valueListenable: playback.state,
-      builder: (context, state, child) {
-        if (state.errorDescription?.isNotEmpty ?? false) {
-          return _buildStatusBody(hasError: true);
-        }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            playback.buildView(),
-            MoviePreviewControlsOverlay(
-              title: _title,
-              onBack: _pop,
-              playback: playback,
-              brightnessController: _brightnessController,
-              volumeController: _volumeController,
-            ),
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        playback.buildView(),
+        MoviePreviewControlsOverlay(
+          title: _title,
+          onBack: _pop,
+          playback: playback,
+          brightnessController: _brightnessController,
+          volumeController: _volumeController,
+        ),
+      ],
     );
   }
 
@@ -236,6 +230,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
     try {
       session = _PlaybackSession(_createPlayback(uri));
       _session = session;
+      _attachSessionListener(generation, session);
       await session.playback.initialize();
       if (!_isCurrentSession(generation, session)) {
         _detachAndCleanup(session);
@@ -244,6 +239,10 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
       await session.playback.play();
       if (!_isCurrentSession(generation, session)) {
         _detachAndCleanup(session);
+        return;
+      }
+      if (_hasPlaybackError(session.playback)) {
+        _failSession(generation, session);
         return;
       }
       final lease = _operationLease;
@@ -256,8 +255,12 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
       });
     } catch (error, stackTrace) {
       _logIgnored('session-init', error, stackTrace);
-      if (session != null && !_isCurrentSession(generation, session)) {
-        _detachAndCleanup(session);
+      if (session != null) {
+        if (!_isCurrentSession(generation, session)) {
+          _detachAndCleanup(session);
+          return;
+        }
+        _failSession(generation, session);
         return;
       }
       if (_isCurrentGeneration(generation)) {
@@ -266,14 +269,45 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
     }
   }
 
+  bool _hasPlaybackError(MoviePreviewPlayback playback) {
+    return playback.state.value.errorDescription?.isNotEmpty ?? false;
+  }
+
+  void _attachSessionListener(int generation, _PlaybackSession session) {
+    void listener() {
+      if (!_isCurrentSession(generation, session)) return;
+      if (!_hasPlaybackError(session.playback)) return;
+      _failSession(generation, session);
+    }
+
+    session.listener = listener;
+    session.playback.state.addListener(listener);
+  }
+
+  void _failSession(int generation, _PlaybackSession session) {
+    if (!_isCurrentSession(generation, session)) return;
+    _session = null;
+    _failedSession = session;
+    final lease = _operationLease;
+    if (lease != null) {
+      _operationManager.releaseWakelock(lease);
+    }
+    setState(() {
+      _isLoading = false;
+      _hasError = true;
+    });
+    unawaited(_cleanupSession(session));
+  }
+
   Future<void> _retry() async {
     if (_isRetrying || !mounted) return;
     setState(() {
       _isRetrying = true;
     });
     final generation = ++_lifecycleGeneration;
-    final session = _session;
+    final session = _session ?? _failedSession;
     _session = null;
+    _failedSession = null;
     try {
       await _cleanupSession(session);
       if (!_isCurrentGeneration(generation)) return;
@@ -339,6 +373,13 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
 
   Future<void> _cleanupSession(_PlaybackSession? session) {
     if (session == null) return Future<void>.value();
+    final existing = session.cleanupOperation;
+    if (existing != null) return existing;
+    final listener = session.listener;
+    if (listener != null) {
+      session.playback.state.removeListener(listener);
+      session.listener = null;
+    }
     return session.cleanupOperation ??= _runCleanup(session.playback);
   }
 
@@ -360,6 +401,7 @@ class _PlaybackSession {
   _PlaybackSession(this.playback);
 
   final MoviePreviewPlayback playback;
+  VoidCallback? listener;
   Future<void>? cleanupOperation;
 }
 

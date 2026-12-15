@@ -74,6 +74,7 @@ class MediaKitMoviePreviewPlayback implements MoviePreviewPlayback {
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Future<void>? _disposeOperation;
 
+  var _isDisposed = false;
   var _isInitialized = false;
   var _isPlaying = false;
   var _isBuffering = false;
@@ -103,7 +104,9 @@ class MediaKitMoviePreviewPlayback implements MoviePreviewPlayback {
 
   @override
   Future<void> initialize() async {
+    if (_isDisposed) return;
     await _player.open(Media(_uri.toString()), play: false);
+    if (_isDisposed) return;
     _isInitialized = true;
     _syncState();
   }
@@ -124,6 +127,7 @@ class MediaKitMoviePreviewPlayback implements MoviePreviewPlayback {
   Future<void> dispose() => _disposeOperation ??= _dispose();
 
   Future<void> _dispose() async {
+    _isDisposed = true;
     Object? firstError;
     StackTrace? firstStackTrace;
     try {
@@ -151,16 +155,19 @@ class MediaKitMoviePreviewPlayback implements MoviePreviewPlayback {
   }
 
   void _onPlaying(bool value) {
+    if (_isDisposed) return;
     _isPlaying = value;
     _syncState();
   }
 
   void _onBuffering(bool value) {
+    if (_isDisposed) return;
     _isBuffering = value;
     _syncState();
   }
 
   void _onCompleted(bool value) {
+    if (_isDisposed) return;
     _isCompleted = value;
     if (value) {
       unawaited(_seekToStartOnCompleted());
@@ -172,37 +179,44 @@ class MediaKitMoviePreviewPlayback implements MoviePreviewPlayback {
     try {
       await _player.seek(Duration.zero);
     } catch (error) {
+      if (_isDisposed) return;
       _errorDescription = error.toString();
       _syncState();
     }
   }
 
   void _onError(String value) {
+    if (_isDisposed) return;
     _errorDescription = value;
     _syncState();
   }
 
   void _onPosition(Duration value) {
+    if (_isDisposed) return;
     _position = value;
     _syncState();
   }
 
   void _onDuration(Duration value) {
+    if (_isDisposed) return;
     _duration = value;
     _syncState();
   }
 
   void _onWidth(int? value) {
+    if (_isDisposed) return;
     _width = value ?? 0;
     _syncState();
   }
 
   void _onHeight(int? value) {
+    if (_isDisposed) return;
     _height = value ?? 0;
     _syncState();
   }
 
   void _syncState() {
+    if (_isDisposed) return;
     _state.value = MoviePreviewPlaybackState(
       isInitialized: _isInitialized,
       isPlaying: _isPlaying,

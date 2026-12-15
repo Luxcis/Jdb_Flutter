@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:jade/features/movie_detail/services/movie_preview_brightness.dart';
 import 'package:jade/features/movie_detail/services/movie_preview_playback.dart';
@@ -29,6 +30,13 @@ class MoviePreviewControlsOverlay extends StatefulWidget {
   static const bottomOpacityKey = Key('movie-preview-controls-bottom-opacity');
   static const indicatorKey = Key('movie-preview-controls-indicator');
   static const progressBarKey = Key('movie-preview-controls-progress-bar');
+  static const rateButtonKey = Key('movie-preview-controls-rate-button');
+
+  /// 常驻倍速选项。会话内有效，不写入全局设置。
+  static const rateOptions = <double>[0.5, 1.0, 1.5, 2.0, 3.0];
+
+  static Key rateOptionKey(double rate) =>
+      ValueKey('movie-preview-rate-option-$rate');
 
   /// 标题文本。
   final String title;
@@ -68,12 +76,15 @@ class _MoviePreviewControlsOverlayState
   static const _indicatorDismissDelay = Duration(milliseconds: 800);
 
   late final ValueNotifier<bool> _visible;
+  late _PlaybackRateController _rateController;
   Timer? _hideTimer;
   Timer? _indicatorTimer;
 
   MoviePreviewPlaybackState _state = const MoviePreviewPlaybackState();
   double _currentBrightness = 0.5;
   double _currentVolume = 0.5;
+  bool _brightnessAdjusted = false;
+  bool _volumeAdjusted = false;
 
   // Gesture state.
   _GestureKind _activeGesture = _GestureKind.none;
@@ -85,20 +96,47 @@ class _MoviePreviewControlsOverlayState
   // Indicator state.
   _Indicator _indicator = const _Indicator.none();
 
-  /// 拖动进度条期间手指位置的填充比例；null 表示按播放进度填充。
+  // Progress bar scrubbing state.
+  bool _isScrubbing = false;
   double? _scrubPreview;
+  Duration? _scrubTarget;
 
-  bool get _canAutoHide {
-    return _state.isPlaying &&
-        !_state.isBuffering &&
-        !_state.isCompleted &&
-        (_state.errorDescription?.isEmpty ?? true);
+  bool _isRateMenuOpen = false;
+  int _pointerToken = 0;
+  bool _pointerCancelled = false;
+
+  bool _canAutoHideState(MoviePreviewPlaybackState state) {
+    return state.isPlaying &&
+        !state.isBuffering &&
+        !state.isCompleted &&
+        (state.errorDescription?.isEmpty ?? true);
+  }
+
+  bool get _canAutoHide => _canAutoHideState(_state);
+
+  bool _canSpeedUpState(MoviePreviewPlaybackState state) {
+    return state.isInitialized &&
+        state.isPlaying &&
+        !state.isCompleted &&
+        (state.errorDescription?.isEmpty ?? true);
+  }
+
+  bool get _canSpeedUp => _canSpeedUpState(_state);
+
+  bool get _holdsAutoHide {
+    return _activeGesture != _GestureKind.none ||
+        _isScrubbing ||
+        _isRateMenuOpen;
   }
 
   @override
   void initState() {
     super.initState();
     _visible = ValueNotifier(widget.initiallyVisible);
+    _rateController = _PlaybackRateController(
+      playback: widget.playback,
+      onChanged: _onRateChanged,
+    );
     widget.playback.state.addListener(_onStateChanged);
     _state = widget.playback.state.value;
     if (_visible.value) _resetHideTimer();
@@ -116,8 +154,12 @@ class _MoviePreviewControlsOverlayState
     );
     if (mounted) {
       setState(() {
-        _currentBrightness = (brightness ?? _currentBrightness).clamp(0.0, 1.0);
-        _currentVolume = (volume ?? _currentVolume).clamp(0.0, 1.0);
+        if (!_brightnessAdjusted && brightness != null) {
+          _currentBrightness = brightness.clamp(0.0, 1.0);
+        }
+        if (!_volumeAdjusted && volume != null) {
+          _currentVolume = volume.clamp(0.0, 1.0);
+        }
       });
     }
   }
@@ -127,8 +169,25 @@ class _MoviePreviewControlsOverlayState
     super.didUpdateWidget(oldWidget);
     if (!identical(widget.playback, oldWidget.playback)) {
       oldWidget.playback.state.removeListener(_onStateChanged);
+      _rateController.restoreAndDispose();
+      _rateController = _PlaybackRateController(
+        playback: widget.playback,
+        onChanged: _onRateChanged,
+      );
+      _activeGesture = _GestureKind.none;
+      _gestureStart = null;
+      _isScrubbing = false;
+      _scrubPreview = null;
+      _scrubTarget = null;
+      _indicatorTimer?.cancel();
+      _indicatorTimer = null;
+      _indicator = const _Indicator.none();
+      _state = widget.playback.state.value;
       widget.playback.state.addListener(_onStateChanged);
-      _onStateChanged();
+      if (mounted) {
+        setState(() {});
+        _setVisible(_visible.value);
+      }
     }
   }
 
@@ -136,33 +195,64 @@ class _MoviePreviewControlsOverlayState
   void dispose() {
     _hideTimer?.cancel();
     _indicatorTimer?.cancel();
+    _rateController.restoreAndDispose();
     widget.playback.state.removeListener(_onStateChanged);
     _visible.dispose();
     super.dispose();
   }
 
+  void _onRateChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   void _onStateChanged() {
     final value = widget.playback.state.value;
-    final wasAutoHideable = _canAutoHide;
+    final previous = _state;
+    final wasAutoHideable = _canAutoHideState(previous);
+    final controlsChanged = !_hasSameControlState(previous, value);
+    final shouldStopBoost =
+        _rateController.isBoosted && !_canSpeedUpState(value);
+    _state = value;
+
+    // 进度 tick 不触发整层重建，进度条与时间文本各自监听播放状态。
+    if (!controlsChanged && !shouldStopBoost) return;
+
     if (mounted) {
       setState(() {
-        _state = value;
+        if (shouldStopBoost) {
+          if (_activeGesture == _GestureKind.speedUp) {
+            _activeGesture = _GestureKind.none;
+          }
+          _indicatorTimer?.cancel();
+          _indicatorTimer = null;
+          _indicator = const _Indicator.none();
+        }
       });
-    } else {
-      _state = value;
+    } else if (shouldStopBoost) {
+      if (_activeGesture == _GestureKind.speedUp) {
+        _activeGesture = _GestureKind.none;
+      }
+      _indicatorTimer?.cancel();
+      _indicatorTimer = null;
+      _indicator = const _Indicator.none();
+    }
+
+    if (shouldStopBoost) {
+      _rateController.endBoost();
     }
     if (!_canAutoHide) {
       _setVisible(true);
     } else if (mounted && !wasAutoHideable) {
-      // 从缓冲/暂停/完成态恢复为可自动隐藏：此前没有计时器（或在到点时
-      // 因不可隐藏而未隐藏），需要按当前状态重新计时。
       _resetHideTimer();
     }
   }
 
   void _setVisible(bool visible) {
-    if (_visible.value == visible) return;
-    _visible.value = visible;
+    if (_visible.value != visible) {
+      _visible.value = visible;
+    }
     if (visible) {
       _resetHideTimer();
     } else {
@@ -174,9 +264,9 @@ class _MoviePreviewControlsOverlayState
   void _resetHideTimer() {
     _hideTimer?.cancel();
     _hideTimer = null;
-    if (!_canAutoHide || !_visible.value) return;
+    if (!_canAutoHide || !_visible.value || _holdsAutoHide) return;
     _hideTimer = Timer(widget.hideDelay, () {
-      if (mounted && _canAutoHide) {
+      if (mounted && _canAutoHide && !_holdsAutoHide) {
         _setVisible(false);
       }
     });
@@ -198,6 +288,7 @@ class _MoviePreviewControlsOverlayState
   }
 
   Future<void> _togglePlayPause() async {
+    _keepVisibleOnInteraction();
     final playback = widget.playback;
     final value = _state;
     try {
@@ -215,26 +306,82 @@ class _MoviePreviewControlsOverlayState
     }
   }
 
+  // ---- Rate menu ----------------------------------------------------------
+
+  Future<void> _openRateMenu() async {
+    if (_isRateMenuOpen) return;
+    _isRateMenuOpen = true;
+    _resetHideTimer();
+    final selected = await showModalBottomSheet<double>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '播放倍速',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12.0),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8.0,
+                  runSpacing: 8.0,
+                  children: [
+                    for (final rate in MoviePreviewControlsOverlay.rateOptions)
+                      ChoiceChip(
+                        key: MoviePreviewControlsOverlay.rateOptionKey(rate),
+                        label: Text(_formatRate(rate)),
+                        selected: rate == _rateController.selectedRate,
+                        onSelected: (_) {
+                          Navigator.of(sheetContext).pop(rate);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    _isRateMenuOpen = false;
+    _keepVisibleOnInteraction();
+    if (selected != null) {
+      _rateController.select(selected);
+    }
+  }
+
   // ---- Long press (speed up) ----------------------------------------------
 
   void _onLongPressStart(LongPressStartDetails details) {
-    if (_activeGesture != _GestureKind.none) return;
+    if (_activeGesture != _GestureKind.none || !_canSpeedUp) return;
+    if (_rateController.isBoosted) return;
     _activeGesture = _GestureKind.speedUp;
+    _rateController.startBoost();
     _keepVisibleOnInteraction();
     _showIndicator(const _Indicator.speedUp());
-    unawaited(
-      _ignoreErrors(() async => widget.playback.setRate(2.0), 'set-rate'),
-    );
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
     if (_activeGesture != _GestureKind.speedUp) return;
+    _finishSpeedBoost();
+  }
+
+  void _onLongPressCancel() {
+    if (_activeGesture != _GestureKind.speedUp) return;
+    _finishSpeedBoost();
+  }
+
+  void _finishSpeedBoost() {
     _activeGesture = _GestureKind.none;
-    _keepVisibleOnInteraction();
+    _rateController.endBoost();
     _dismissIndicator();
-    unawaited(
-      _ignoreErrors(() async => widget.playback.setRate(1.0), 'reset-rate'),
-    );
+    _keepVisibleOnInteraction();
   }
 
   // ---- Vertical drag (brightness / volume) --------------------------------
@@ -266,33 +413,50 @@ class _MoviePreviewControlsOverlayState
     final rounded = (value * 100).roundToDouble() / 100;
 
     if (_activeGesture == _GestureKind.brightness) {
+      final changed = rounded != _currentBrightness;
       _currentBrightness = rounded;
+      _brightnessAdjusted = true;
       _showIndicator(_Indicator.brightness(rounded));
-      unawaited(
-        _ignoreErrors(
-          () async => widget.brightnessController.setBrightness(rounded),
-          'set-brightness',
-        ),
-      );
+      if (changed) {
+        unawaited(
+          _ignoreErrors(
+            () async => widget.brightnessController.setBrightness(rounded),
+            'set-brightness',
+          ),
+        );
+      }
     } else {
+      final changed = rounded != _currentVolume;
       _currentVolume = rounded;
+      _volumeAdjusted = true;
       _showIndicator(_Indicator.volume(rounded));
-      unawaited(
-        _ignoreErrors(
-          () async => widget.volumeController.setVolume(rounded),
-          'set-volume',
-        ),
-      );
+      if (changed) {
+        unawaited(
+          _ignoreErrors(
+            () async => widget.volumeController.setVolume(rounded),
+            'set-volume',
+          ),
+        );
+      }
     }
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
-    if (_activeGesture == _GestureKind.brightness ||
-        _activeGesture == _GestureKind.volume) {
-      _activeGesture = _GestureKind.none;
-      _keepVisibleOnInteraction();
-      _scheduleIndicatorDismiss();
+    _finishVerticalDrag();
+  }
+
+  void _onVerticalDragCancel() {
+    _finishVerticalDrag();
+  }
+
+  void _finishVerticalDrag() {
+    if (_activeGesture != _GestureKind.brightness &&
+        _activeGesture != _GestureKind.volume) {
+      return;
     }
+    _activeGesture = _GestureKind.none;
+    _keepVisibleOnInteraction();
+    _scheduleIndicatorDismiss();
   }
 
   // ---- Horizontal drag (seek) ---------------------------------------------
@@ -301,11 +465,15 @@ class _MoviePreviewControlsOverlayState
     if (_activeGesture != _GestureKind.none) return;
     final position = details.localPosition;
     if (_isInEdgeArea(position)) return;
-    if (_state.duration <= Duration.zero) return;
+    final playbackState = widget.playback.state.value;
+    if (!playbackState.isInitialized ||
+        playbackState.duration <= Duration.zero) {
+      return;
+    }
 
     _activeGesture = _GestureKind.seek;
     _gestureStart = position;
-    _gestureStartPosition = _state.position;
+    _gestureStartPosition = playbackState.position;
     _keepVisibleOnInteraction();
   }
 
@@ -316,7 +484,9 @@ class _MoviePreviewControlsOverlayState
     final offsetMs = ratio * widget.horizontalSeekWindow.inMilliseconds;
     final target =
         _gestureStartPosition + Duration(milliseconds: offsetMs.round());
-    final clamped = _clampDuration(target, Duration.zero, _state.duration);
+    final duration = widget.playback.state.value.duration;
+    if (duration <= Duration.zero) return;
+    final clamped = _clampDuration(target, Duration.zero, duration);
 
     _showIndicator(_Indicator.seek(clamped, clamped - _gestureStartPosition));
   }
@@ -324,22 +494,40 @@ class _MoviePreviewControlsOverlayState
   void _onHorizontalDragEnd(DragEndDetails details) {
     if (_activeGesture != _GestureKind.seek) return;
     _activeGesture = _GestureKind.none;
-    _keepVisibleOnInteraction();
-    final target = _indicator.whenSeekTarget ?? _state.position;
+    final target = _indicator.whenSeekTarget;
+    final token = _pointerToken;
+    final cancelled = _pointerCancelled;
     _dismissIndicator();
-    unawaited(
-      _ignoreErrors(() async => widget.playback.seekTo(target), 'seek-to'),
-    );
+    _keepVisibleOnInteraction();
+    if (target == null || cancelled) return;
+    // Flutter 的 DragGestureRecognizer 会把已接受手势的指针取消当作
+    // onEnd 回调；推迟到微任务并检查原始取消事件，避免取消时误 seek。
+    scheduleMicrotask(() {
+      if (!mounted || token != _pointerToken || _pointerCancelled) return;
+      _seekTo(target, stage: 'seek-to');
+    });
+  }
+
+  void _onHorizontalDragCancel() {
+    if (_activeGesture != _GestureKind.seek) return;
+    _activeGesture = _GestureKind.none;
+    _dismissIndicator();
+    _keepVisibleOnInteraction();
   }
 
   // ---- Helpers ------------------------------------------------------------
 
   bool _isInEdgeArea(Offset position) {
     final size = _gestureSize;
-    return position.dx < widget.edgeInset ||
-        position.dx > size.width - widget.edgeInset ||
-        position.dy < widget.edgeInset ||
-        position.dy > size.height - widget.edgeInset;
+    return position.dx <= widget.edgeInset ||
+        position.dx >= size.width - widget.edgeInset ||
+        position.dy <= widget.edgeInset ||
+        position.dy >= size.height - widget.edgeInset;
+  }
+
+  void _seekTo(Duration target, {required String stage}) {
+    final playback = widget.playback;
+    unawaited(_ignoreErrors(() async => playback.seekTo(target), stage));
   }
 
   void _showIndicator(_Indicator indicator) {
@@ -371,19 +559,29 @@ class _MoviePreviewControlsOverlayState
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _gestureSize = Size(constraints.maxWidth, constraints.maxHeight);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            _indicatorOverlay(),
-            _gestureLayer(),
-            _header(),
-            _bottomBar(),
-          ],
-        );
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        _pointerToken++;
+        _pointerCancelled = false;
       },
+      onPointerCancel: (event) {
+        _pointerCancelled = true;
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _gestureSize = Size(constraints.maxWidth, constraints.maxHeight);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _indicatorOverlay(),
+              _gestureLayer(),
+              _header(),
+              _bottomBar(),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -391,16 +589,20 @@ class _MoviePreviewControlsOverlayState
     return Positioned.fill(
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
         onTap: _onTap,
         onDoubleTap: _onDoubleTap,
         onLongPressStart: _onLongPressStart,
         onLongPressEnd: _onLongPressEnd,
+        onLongPressCancel: _onLongPressCancel,
         onHorizontalDragStart: _onHorizontalDragStart,
         onHorizontalDragUpdate: _onHorizontalDragUpdate,
         onHorizontalDragEnd: _onHorizontalDragEnd,
+        onHorizontalDragCancel: _onHorizontalDragCancel,
         onVerticalDragStart: _onVerticalDragStart,
         onVerticalDragUpdate: _onVerticalDragUpdate,
         onVerticalDragEnd: _onVerticalDragEnd,
+        onVerticalDragCancel: _onVerticalDragCancel,
         child: const SizedBox.expand(),
       ),
     );
@@ -457,14 +659,9 @@ class _MoviePreviewControlsOverlayState
                         Expanded(child: _progressBar()),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            '${_formatDuration(_state.position)} / ${_formatDuration(_state.duration)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.0,
-                            ),
-                          ),
+                          child: _timeText(),
                         ),
+                        _rateButton(),
                       ],
                     ),
                   ),
@@ -477,91 +674,151 @@ class _MoviePreviewControlsOverlayState
     );
   }
 
-  Widget _progressBar() {
-    final canSeek = _state.duration > Duration.zero;
-    // 以进度条自身渲染宽度作为 seek 与填充的分母（而非整屏宽度），
-    // 否则进度条只占屏宽一部分时无法定位到后段。
-    return LayoutBuilder(
-      key: MoviePreviewControlsOverlay.progressBarKey,
-      builder: (context, constraints) {
-        final barWidth = constraints.maxWidth;
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTapDown: canSeek
-              ? (details) => _seekToProgress(details.localPosition.dx, barWidth)
-              : null,
-          onHorizontalDragStart: canSeek
-              ? (_) => _keepVisibleOnInteraction()
-              : null,
-          onHorizontalDragUpdate: canSeek
-              ? (details) => _seekToProgress(
-                  details.localPosition.dx,
-                  barWidth,
-                  preview: true,
-                )
-              : null,
-          onHorizontalDragEnd: canSeek ? (_) => _clearScrubPreview() : null,
-          onHorizontalDragCancel: canSeek ? _clearScrubPreview : null,
-          child: SizedBox(
-            height: 36.0,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final progress = _scrubPreview ?? _sliderValue;
-                return Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    Container(
-                      height: 2.4,
-                      width: constraints.maxWidth,
-                      color: Colors.white38,
-                    ),
-                    FractionallySizedBox(
-                      widthFactor: progress,
-                      alignment: Alignment.centerLeft,
-                      child: Container(height: 2.4, color: Colors.red),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+  Widget _timeText() {
+    return ValueListenableBuilder<MoviePreviewPlaybackState>(
+      valueListenable: widget.playback.state,
+      builder: (context, state, child) {
+        final position = _scrubTarget ?? state.position;
+        return Text(
+          '${_formatDuration(position)} / ${_formatDuration(state.duration)}',
+          style: const TextStyle(color: Colors.white, fontSize: 12.0),
         );
       },
     );
   }
 
-  void _seekToProgress(double dx, double width, {bool preview = false}) {
-    _keepVisibleOnInteraction();
-    final duration = _state.duration;
-    if (duration <= Duration.zero || width <= 0) return;
-    final ratio = (dx / width).clamp(0.0, 1.0);
-    if (preview && mounted) {
-      setState(() => _scrubPreview = ratio);
-    }
-    final target = Duration(
-      milliseconds: (ratio * duration.inMilliseconds).round(),
-    );
-    unawaited(
-      _ignoreErrors(
-        () async => widget.playback.seekTo(target),
-        'seek-progress',
-      ),
+  Widget _progressBar() {
+    return ValueListenableBuilder<MoviePreviewPlaybackState>(
+      valueListenable: widget.playback.state,
+      builder: (context, state, child) {
+        final canSeek = state.isInitialized && state.duration > Duration.zero;
+        // 以进度条自身渲染宽度作为 seek 与填充的分母（而非整屏宽度），
+        // 否则进度条只占屏宽一部分时无法定位到后段。
+        return LayoutBuilder(
+          key: MoviePreviewControlsOverlay.progressBarKey,
+          builder: (context, constraints) {
+            final barWidth = constraints.maxWidth;
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              dragStartBehavior: DragStartBehavior.down,
+              onTapUp: canSeek
+                  ? (details) =>
+                        _seekToProgress(details.localPosition.dx, barWidth)
+                  : null,
+              onHorizontalDragStart: canSeek
+                  ? (details) => _startScrub(details.localPosition.dx, barWidth)
+                  : null,
+              onHorizontalDragUpdate: canSeek
+                  ? (details) =>
+                        _updateScrub(details.localPosition.dx, barWidth)
+                  : null,
+              onHorizontalDragEnd: canSeek ? (_) => _endScrub() : null,
+              onHorizontalDragCancel: canSeek ? _cancelScrub : null,
+              child: SizedBox(
+                height: 36.0,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final progress = _scrubPreview ?? _sliderValueFor(state);
+                    return Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        Container(
+                          height: 2.4,
+                          width: constraints.maxWidth,
+                          color: Colors.white38,
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: progress,
+                          alignment: Alignment.centerLeft,
+                          child: Container(height: 2.4, color: Colors.red),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  void _clearScrubPreview() {
-    if (_scrubPreview == null) return;
+  void _seekToProgress(double dx, double width) {
+    _keepVisibleOnInteraction();
+    final state = widget.playback.state.value;
+    final target = _progressTarget(dx, width, state.duration);
+    if (target == null) return;
+    _seekTo(target, stage: 'seek-progress');
+  }
+
+  void _startScrub(double dx, double width) {
+    _isScrubbing = true;
+    _updateScrub(dx, width);
+    _keepVisibleOnInteraction();
+  }
+
+  void _updateScrub(double dx, double width) {
+    if (!_isScrubbing) return;
+    final state = widget.playback.state.value;
+    final target = _progressTarget(dx, width, state.duration);
+    if (target == null) return;
+    final ratio = (dx / width).clamp(0.0, 1.0);
     if (mounted) {
-      setState(() => _scrubPreview = null);
+      setState(() {
+        _scrubPreview = ratio;
+        _scrubTarget = target;
+      });
+    } else {
+      _scrubPreview = ratio;
+      _scrubTarget = target;
+    }
+  }
+
+  void _endScrub() {
+    if (!_isScrubbing) return;
+    final target = _scrubTarget;
+    final token = _pointerToken;
+    final cancelled = _pointerCancelled;
+    _clearScrubState();
+    _keepVisibleOnInteraction();
+    if (target == null || cancelled) return;
+    // 与画面横滑一致：抵消 DragGestureRecognizer 对指针取消误发 onEnd。
+    scheduleMicrotask(() {
+      if (!mounted || token != _pointerToken || _pointerCancelled) return;
+      _seekTo(target, stage: 'seek-progress');
+    });
+  }
+
+  void _cancelScrub() {
+    if (!_isScrubbing) return;
+    _clearScrubState();
+    _keepVisibleOnInteraction();
+  }
+
+  void _clearScrubState() {
+    _isScrubbing = false;
+    if (mounted) {
+      setState(() {
+        _scrubPreview = null;
+        _scrubTarget = null;
+      });
     } else {
       _scrubPreview = null;
+      _scrubTarget = null;
     }
   }
 
-  double get _sliderValue {
-    final duration = _state.duration.inMilliseconds;
+  Duration? _progressTarget(double dx, double width, Duration duration) {
+    if (duration <= Duration.zero || width <= 0) return null;
+    final ratio = (dx / width).clamp(0.0, 1.0);
+    return Duration(milliseconds: (ratio * duration.inMilliseconds).round());
+  }
+
+  double _sliderValueFor(MoviePreviewPlaybackState state) {
+    final duration = state.duration.inMilliseconds;
     if (duration <= 0) return 0.0;
-    return (_state.position.inMilliseconds / duration).clamp(0.0, 1.0);
+    return (state.position.inMilliseconds / duration).clamp(0.0, 1.0);
   }
 
   Widget _playPauseButton() {
@@ -575,6 +832,30 @@ class _MoviePreviewControlsOverlayState
         isCompleted
             ? Icons.replay
             : (isPlaying ? Icons.pause : Icons.play_arrow),
+      ),
+    );
+  }
+
+  Widget _rateButton() {
+    final label = _formatRate(_rateController.selectedRate);
+    return Padding(
+      padding: const EdgeInsets.only(left: 4.0),
+      child: Tooltip(
+        message: '播放倍速',
+        child: TextButton(
+          key: MoviePreviewControlsOverlay.rateButtonKey,
+          onPressed: _openRateMenu,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size(44.0, 44.0),
+            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.w600),
+          ),
+        ),
       ),
     );
   }
@@ -607,6 +888,88 @@ class _MoviePreviewControlsOverlayState
         ),
       ),
     );
+  }
+}
+
+// ---- Playback rate controller ---------------------------------------------
+
+/// 管理会话内选定倍速与长按临时 2 倍速，并串行、合并基础倍速写入。
+class _PlaybackRateController {
+  _PlaybackRateController({required this.playback, required this.onChanged});
+
+  static const boostRate = 2.0;
+
+  final MoviePreviewPlayback playback;
+  final VoidCallback onChanged;
+
+  double _selectedRate = 1.0;
+  double _appliedRate = 1.0;
+  double _desiredRate = 1.0;
+  bool _isBoosted = false;
+  bool _isSyncing = false;
+  bool _isDisposed = false;
+
+  double get selectedRate => _selectedRate;
+  bool get isBoosted => _isBoosted;
+
+  void select(double rate) {
+    if (_isDisposed || rate == _selectedRate) return;
+    _selectedRate = rate;
+    onChanged();
+    _schedule();
+  }
+
+  void startBoost() {
+    if (_isDisposed || _isBoosted) return;
+    _isBoosted = true;
+    onChanged();
+    _schedule();
+  }
+
+  void endBoost() {
+    if (_isDisposed || !_isBoosted) return;
+    _isBoosted = false;
+    onChanged();
+    _schedule();
+  }
+
+  /// 页面退出或切换播放实例时，排队恢复选定倍速再停止 UI 通知。
+  void restoreAndDispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _isBoosted = false;
+    _schedule();
+  }
+
+  void _schedule() {
+    _desiredRate = _isBoosted ? boostRate : _selectedRate;
+    if (_isSyncing) return;
+    _isSyncing = true;
+    unawaited(_drain());
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (true) {
+        final target = _desiredRate;
+        if (target == _appliedRate) break;
+        try {
+          await playback.setRate(target);
+        } catch (error, stackTrace) {
+          _logIgnored('set-rate', error, stackTrace);
+          if (target != _desiredRate) continue;
+          _desiredRate = _appliedRate;
+          if (!_isDisposed && !_isBoosted && _selectedRate != _appliedRate) {
+            _selectedRate = _appliedRate;
+            onChanged();
+          }
+          break;
+        }
+        _appliedRate = target;
+      }
+    } finally {
+      _isSyncing = false;
+    }
   }
 }
 
@@ -666,7 +1029,7 @@ class _Indicator {
         return _indicatorRow(Icons.volume_up, '${(value * 100).round()}%');
       case _IndicatorKind.seek:
         final off = offset ?? Duration.zero;
-        final sign = off.isNegative ? '' : '+';
+        final sign = off.isNegative ? '-' : '+';
         return _indicatorRow(
           off.isNegative ? Icons.replay : Icons.forward,
           '${_formatDuration(target ?? Duration.zero)}\n$sign${_formatDuration(off.abs())}',
@@ -695,6 +1058,26 @@ Widget _indicatorRow(IconData icon, String text) {
 enum _GestureKind { none, speedUp, brightness, volume, seek }
 
 // ---- Utilities ------------------------------------------------------------
+
+bool _hasSameControlState(
+  MoviePreviewPlaybackState previous,
+  MoviePreviewPlaybackState next,
+) {
+  return previous.isInitialized == next.isInitialized &&
+      previous.isPlaying == next.isPlaying &&
+      previous.isBuffering == next.isBuffering &&
+      previous.isCompleted == next.isCompleted &&
+      previous.duration == next.duration &&
+      previous.aspectRatio == next.aspectRatio &&
+      previous.errorDescription == next.errorDescription;
+}
+
+String _formatRate(double rate) {
+  final value = rate == rate.roundToDouble()
+      ? rate.toStringAsFixed(0)
+      : rate.toString();
+  return '${value}x';
+}
 
 String _formatDuration(Duration duration) {
   final totalSeconds = duration.inSeconds.abs();
