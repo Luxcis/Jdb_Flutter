@@ -35,8 +35,8 @@ void main() {
 
     final resp = await api.get(Endpoints.moviesRecommend);
     expect(resp.data, {'r': 1});
-    // 验证签名头已注入
-    expect(adapter.requests.last.headers['jdsignature'], isNotNull);
+    // 已装配 V2 签名拦截器：V1 jdsignature 不再注入
+    expect(adapter.requests.last.headers['jdsignature'], isNull);
   });
 
   test('get success==0 抛 ApiException', () async {

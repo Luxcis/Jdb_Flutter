@@ -8,7 +8,9 @@ import 'package:jade/core/models/startup.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/domain_manager.dart';
 import 'package:jade/core/network/endpoints.dart';
+import 'package:jade/core/network/device_credentials.dart';
 import 'package:jade/core/network/startup_api_client.dart';
+import 'package:jade/core/storage/testing/in_memory_secure_store.dart';
 import 'package:jade/core/network/testing/fake_adapter.dart';
 import 'package:jade/core/providers/startup_provider.dart';
 import 'package:jade/core/storage/storage_keys.dart';
@@ -85,6 +87,18 @@ Future<StartupProvider> _createProvider({
   );
 }
 
+Future<DeviceCredentialRepository> _registeredRepository() async {
+  final repo = SecureDeviceCredentialRepository(InMemorySecureValueStore());
+  await repo.save(
+    const DeviceCredentials(
+      deviceId: 'zgderkluz0.test',
+      deviceSecret:
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    ),
+  );
+  return repo;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -95,7 +109,17 @@ void main() {
         'success': 1,
         'data': {'backup_domains_data': 'ciphertext'},
       });
-    final client = StartupApiClient.create()..setAdapterForTest(adapter);
+    final store = InMemorySecureValueStore();
+    final repo = SecureDeviceCredentialRepository(store);
+    await repo.save(
+      const DeviceCredentials(
+        deviceId: 'zgderkluz0.test',
+        deviceSecret:
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      ),
+    );
+    final client = StartupApiClient.create(credentialRepository: repo)
+      ..setAdapterForTest(adapter);
 
     final result = await client.fetchStartup();
 
@@ -110,7 +134,11 @@ void main() {
       'app_version': 'official',
       'app_version_number': '1.9.44',
     });
-    expect(request.headers['jdsignature'], isNotEmpty);
+    expect(request.headers['jdsignature'], isNull);
+    expect(request.headers['X-JD-Device'], 'zgderkluz0.test');
+    expect(request.headers['X-JD-Ts'], isNotEmpty);
+    expect(request.headers['X-JD-Nonce'], isNotEmpty);
+    expect(request.headers['X-JD-Sign'], isNotEmpty);
   });
 
   test('resetCandidates 过滤不合规参数并从首个候选开始', () {
@@ -154,7 +182,9 @@ void main() {
         'data': {'backup_domains_data': 'ciphertext'},
       },
     );
-    final startupApi = StartupApiClient.create()..setAdapterForTest(adapter);
+    final startupApi = StartupApiClient.create(
+      credentialRepository: await _registeredRepository(),
+    )..setAdapterForTest(adapter);
     final provider = await _createProvider(
       startupApi: startupApi,
       domainManager: domainManager,
@@ -188,7 +218,9 @@ void main() {
         'data': {'backup_domains_data': 'ciphertext'},
       },
     );
-    final startupApi = StartupApiClient.create()..setAdapterForTest(adapter);
+    final startupApi = StartupApiClient.create(
+      credentialRepository: await _registeredRepository(),
+    )..setAdapterForTest(adapter);
     final provider = await _createProvider(
       startupApi: startupApi,
       domainManager: domainManager,
@@ -224,7 +256,9 @@ void main() {
         'data': {'backup_domains_data': 'ciphertext'},
       },
     );
-    final startupApi = StartupApiClient.create()..setAdapterForTest(adapter);
+    final startupApi = StartupApiClient.create(
+      credentialRepository: await _registeredRepository(),
+    )..setAdapterForTest(adapter);
     final provider = await _createProvider(
       startupApi: startupApi,
       domainManager: domainManager,
@@ -267,7 +301,9 @@ void main() {
         'data': {'backup_domains_data': 'ciphertext'},
       },
     );
-    final startupApi = StartupApiClient.create()..setAdapterForTest(adapter);
+    final startupApi = StartupApiClient.create(
+      credentialRepository: await _registeredRepository(),
+    )..setAdapterForTest(adapter);
     final provider = await _createProvider(
       startupApi: startupApi,
       domainManager: domainManager,

@@ -12,6 +12,9 @@
 class Endpoints {
   const Endpoints._();
 
+  // ── 设备注册（V2 签名，app 内置 Key ID + apiSignV2） ──
+  static const String devices = '/api/v2/devices';
+
   // ── 启动 ──
   static const String startup = '/api/v1/startup';
   static const String about = '/api/v1/about';

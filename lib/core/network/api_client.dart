@@ -1,12 +1,15 @@
 // lib/core/network/api_client.dart
 import 'package:dio/dio.dart';
 import 'package:jade/core/network/auth_request_context.dart';
+import 'package:jade/core/network/device_credentials.dart';
+import 'package:jade/core/network/device_registration_service.dart';
 import 'package:jade/core/network/domain_manager.dart';
 import 'package:jade/core/network/interceptors/auth_interceptor.dart';
 import 'package:jade/core/network/interceptors/domain_switch_interceptor.dart';
 import 'package:jade/core/network/interceptors/response_interceptor.dart';
 import 'package:jade/core/network/interceptors/response_logging_interceptor.dart';
 import 'package:jade/core/network/interceptors/signature_interceptor.dart';
+import 'package:jade/core/network/signature.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Token 提供者抽象（AuthProvider 实现）。
@@ -28,8 +31,14 @@ class ApiClient {
     required SharedPreferences prefs,
     required TokenProvider tokenProvider,
     required void Function() onAuthError,
+    DeviceCredentialRepository? credentialRepository,
+    ApiV2Clock? clock,
   }) async {
     final dm = await DomainManager.load(prefs);
+    final repo =
+        credentialRepository ??
+        SecureDeviceCredentialRepository.createDefault();
+    final clockInstance = clock ?? ApiV2Clock();
     final dio = Dio(
       BaseOptions(
         baseUrl: dm.currentUrl,
@@ -37,8 +46,18 @@ class ApiClient {
         receiveTimeout: const Duration(seconds: 20),
       ),
     );
+    final registration = DeviceRegistrationService(
+      dio: dio,
+      credentialRepository: repo,
+      clock: clockInstance,
+    );
     dio.interceptors.addAll([
-      SignatureInterceptor(),
+      SignatureInterceptor(
+        credentialRepository: repo,
+        clock: clockInstance,
+        registrationService: registration,
+        dio: dio,
+      ),
       AuthInterceptor(tokenProvider),
       ResponseLoggingInterceptor(),
       ResponseInterceptor(onAuthError: onAuthError),

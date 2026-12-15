@@ -76,6 +76,10 @@ class StartupProvider extends ChangeNotifier {
 
     while (true) {
       try {
+        final bootstrap = _startupApi is StartupDeviceBootstrap
+            ? _startupApi as StartupDeviceBootstrap
+            : null;
+        await bootstrap?.ensureDeviceRegistered();
         final startup = await _startupApi.fetchStartup();
         final encoded = startup.backupDomainsData;
         if (encoded == null || encoded.isEmpty) {
