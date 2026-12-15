@@ -24,6 +24,9 @@ class ApiErrorActions {
   const ApiErrorActions._();
   static const String parameterInvalid = 'ParameterInvalid';
   static const String invalidSignature = 'InvalidSignature';
+  static const String clockSkew = 'ClockSkew';
+  static const String deviceExpired = 'DeviceExpired';
+  static const String invalidAppKey = 'InvalidAppKey';
   static const String jwtVerificationError = 'JWTVerificationError';
   static const String nonExistentUser = 'NonExistentUser';
 

@@ -13,6 +13,8 @@ class StorageKeys {
   static const String magnetSearchHistory = 'key_magnet_search_history';
   static const String line = 'key_line';
   static const String deviceUuid = 'key_device_uuid';
+  static const String deviceId = 'key_device_id';
+  static const String deviceSecret = 'key_device_secret';
   static const String followingTags = 'key_following_tags';
   static const String githubProxy = 'key_github_proxy';
   static const String onlinePlaybackBaseUrl = 'key_online_playback_template';

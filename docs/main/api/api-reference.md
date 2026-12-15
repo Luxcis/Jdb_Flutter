@@ -66,11 +66,14 @@ GET /api/v1/startup?platform=android&app_channel=google&app_version=1.9.29&app_v
 
 ## 2. 认证与请求头
 
-所有请求注入 `jdsignature`：
+接口签名使用 **V2 签名**（规范见 `docs/main/security/signature_v2/JDB_V2接口签名文档.md`）：
 
-```text
-jdsignature: {timestamp}.lpw6vgqzsp.{md5(timestamp + d1)}
-```
+- 设备注册 `POST /api/v2/devices`（`X-JD-Key` + `apiSignV2`，两级加盐 SHA-256）：
+  `X-JD-Key`、`X-JD-Ts`、`X-JD-Nonce`、`X-JD-Sign`。
+- 业务请求（`X-JD-Device` + `HMAC-SHA256(device_secret, canonical)`）：
+  `X-JD-Device`、`X-JD-Ts`、`X-JD-Nonce`、`X-JD-Sign`。
+
+应用启动时检查安全存储中的 `device_id`/`device_secret`，缺失则先调用设备注册并持久化，再请求 startup。
 
 登录后需要认证的接口额外注入：
 
@@ -82,7 +85,11 @@ Authorization: Bearer {token}
 
 | Header | 说明 |
 | --- | --- |
-| `jdsignature` | 动态签名，所有请求必带 |
+| `X-JD-Device` | 业务请求：设备标识（来自设备注册） |
+| `X-JD-Key` | 设备注册请求：内置 Key ID `zgderkluz0` |
+| `X-JD-Ts` | Unix 秒级时间戳（含 `clock_offset`） |
+| `X-JD-Nonce` | 24 位 `[A-Za-z0-9]` 随机串，每请求新生成 |
+| `X-JD-Sign` | 设备注册为 `apiSignV2(canonical)`；业务请求为 HMAC-SHA256 hex |
 | `Authorization` | 登录接口返回 token 后注入 |
 | `accept-language` | 固定 `zh-CN` |
 | `connection` | 固定 `keep-alive` |

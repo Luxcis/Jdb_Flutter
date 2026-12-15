@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:jade/core/constants/app_constants.dart';
 import 'package:jade/core/models/startup.dart';
+import 'package:jade/core/network/device_credentials.dart';
+import 'package:jade/core/network/device_registration_service.dart';
 import 'package:jade/core/network/domain_manager.dart';
 import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/network/interceptors/response_interceptor.dart';
 import 'package:jade/core/network/interceptors/response_logging_interceptor.dart';
 import 'package:jade/core/network/interceptors/signature_interceptor.dart';
+import 'package:jade/core/network/signature.dart';
 
 abstract interface class StartupApi {
   Future<StartupData> fetchStartup();
@@ -29,16 +32,32 @@ abstract interface class StartupDomainRotator {
   String get currentBaseUrl;
 }
 
-class StartupApiClient implements StartupApi, StartupDomainRotator {
-  StartupApiClient._(this._dio);
+/// 启动前需确保设备已注册。
+abstract interface class StartupDeviceBootstrap {
+  Future<void> ensureDeviceRegistered();
+}
+
+class StartupApiClient
+    implements StartupApi, StartupDomainRotator, StartupDeviceBootstrap {
+  StartupApiClient._(this._dio, this._credentialRepository);
 
   final Dio _dio;
+  final DeviceCredentialRepository _credentialRepository;
   List<String> _candidates = const [AppConstants.fallbackBaseUrl];
   int _index = 0;
+  DeviceRegistrationService? _registrationService;
 
   /// [candidateBaseUrls] 为可选的首批候选线路；缺省时只使用兜底域名，
   /// 由 [StartupDomainRotator.resetCandidates] 在启动时注入完整候选列表。
-  static StartupApiClient create({List<String>? candidateBaseUrls}) {
+  static StartupApiClient create({
+    List<String>? candidateBaseUrls,
+    DeviceCredentialRepository? credentialRepository,
+    ApiV2Clock? clock,
+  }) {
+    final repo =
+        credentialRepository ??
+        SecureDeviceCredentialRepository.createDefault();
+    final clockInstance = clock ?? ApiV2Clock();
     final dio = Dio(
       BaseOptions(
         baseUrl: AppConstants.fallbackBaseUrl,
@@ -46,12 +65,23 @@ class StartupApiClient implements StartupApi, StartupDomainRotator {
         receiveTimeout: const Duration(seconds: 20),
       ),
     );
+    final client = StartupApiClient._(dio, repo);
+    final registration = DeviceRegistrationService(
+      dio: dio,
+      credentialRepository: repo,
+      clock: clockInstance,
+    );
+    client._registrationService = registration;
     dio.interceptors.addAll([
-      SignatureInterceptor(),
+      SignatureInterceptor(
+        credentialRepository: repo,
+        clock: clockInstance,
+        registrationService: registration,
+        dio: dio,
+      ),
       ResponseLoggingInterceptor(),
       ResponseInterceptor(onAuthError: () {}),
     ]);
-    final client = StartupApiClient._(dio);
     client.resetCandidates(candidateBaseUrls ?? const []);
     return client;
   }
@@ -78,6 +108,13 @@ class StartupApiClient implements StartupApi, StartupDomainRotator {
   }
 
   @override
+  Future<void> ensureDeviceRegistered() async {
+    final existing = await _credentialRepository.read();
+    if (existing != null && existing.isComplete) return;
+    await _registrationService!.ensureRegistered();
+  }
+
+  @override
   Future<StartupData> fetchStartup() async {
     final response = await _dio.get<Map<String, dynamic>>(
       Endpoints.startup,
@@ -86,7 +123,7 @@ class StartupApiClient implements StartupApi, StartupDomainRotator {
         'platform': 'android',
         'app_channel': 'google',
         'app_version': 'official',
-        'app_version_number': '1.9.29',
+        'app_version_number': '1.9.44',
       },
     );
     return StartupData.fromJson(response.data ?? const {});

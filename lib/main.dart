@@ -9,7 +9,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jade/app.dart';
 import 'package:jade/core/network/api_client.dart';
+import 'package:jade/core/network/device_credentials.dart';
 import 'package:jade/core/network/backup_domains_decryptor.dart';
+import 'package:jade/core/network/signature.dart';
 import 'package:jade/core/network/startup_api_client.dart';
 import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/core/providers/settings_provider.dart';
@@ -97,9 +99,15 @@ Future<Widget> _buildEntry({
   final settingsProvider = await SettingsProvider.create(prefs);
   final followingStore = PrefsFollowingTagsStore(prefs);
   late final FollowingTagsProvider followingProvider;
+  final secureStore =
+      authSecureStore ?? FlutterSecureValueStore(const FlutterSecureStorage());
+  final deviceCredentials = SecureDeviceCredentialRepository(secureStore);
+  final apiV2Clock = ApiV2Clock();
   final apiClient = await ApiClient.create(
     prefs: prefs,
     tokenProvider: authProvider,
+    credentialRepository: deviceCredentials,
+    clock: apiV2Clock,
     onAuthError: () {
       unawaited(authProvider.logout());
       AppRouter.goLoginForAuthError();
@@ -115,7 +123,12 @@ Future<Widget> _buildEntry({
   );
   unawaited(followingProvider.initialize());
   final startupProvider = StartupProvider.create(
-    startupApi: startupApi ?? StartupApiClient.create(),
+    startupApi:
+        startupApi ??
+        StartupApiClient.create(
+          credentialRepository: deviceCredentials,
+          clock: apiV2Clock,
+        ),
     apiClient: apiClient,
     domainManager: apiClient.domainManager,
     decoder: decoder ?? BackupDomainsDecryptor.decrypt,

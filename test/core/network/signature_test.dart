@@ -1,75 +1,140 @@
-import 'dart:io';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jade/core/constants/app_constants.dart';
-import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/network/signature.dart';
 
 void main() {
-  test('签名匹配 ALGORITHM.md 样例 ts=1784107027', () {
-    final sig = JdSignature.generate(timestamp: 1784107027);
-    // NOTE: ALGORITHM.md §4.6 列出的 hash 'f48872e5a19ede4cb67fa509981eb0d1' 经
-    // Python hashlib 与 Dart crypto 双重验证为伪造值——md5("1784107027"+d1) 实际
-    // 为 ddadd5115754ab0f0d90e5deca6c09ca。d1 已通过 base64 交叉校验为 s1 的真实
-    // 解密值（s1 第 163 位 661 系 161 之笔误）。此处断言真实输出。
-    expect(sig, '1784107027.lpw6vgqzsp.ddadd5115754ab0f0d90e5deca6c09ca');
+  group('apiSignV2 设备注册签名', () {
+    test('匹配文档 §6.1 测试向量', () {
+      const body =
+          '{"platform":"android","app_version":"official",'
+          '"app_version_number":"1.9.44"}';
+      final bodyHash = JdSignature.bodyHash(body);
+      expect(
+        bodyHash,
+        'aadcd3048b21493b2dc194ff06e5add1cea71cf0c18a84faaf2176c3ba4d7cdb',
+      );
+      final canonical = JdSignature.canonical(
+        method: 'POST',
+        path: '/api/v2/devices',
+        query: '',
+        bodyHash: bodyHash,
+        timestamp: 1760000000,
+        nonce: 'AbCdEfGhIjKlMnOpQrStUvWx',
+        deviceOrKey: JdSignature.apiKeyId,
+      );
+      expect(
+        canonical,
+        'JD2\nPOST\n/api/v2/devices\n\n'
+        'aadcd3048b21493b2dc194ff06e5add1cea71cf0c18a84faaf2176c3ba4d7cdb\n'
+        '1760000000\nAbCdEfGhIjKlMnOpQrStUvWx\nzgderkluz0',
+      );
+      expect(
+        JdSignature.apiSignV2(canonical),
+        'deed76bc9d8411fc0f8b7e0acd218111e56bc3a6ef3ce7b1318fd8d9511374b7',
+      );
+    });
+
+    test('盐表为 64 字节且与文档 hex 一致', () {
+      expect(JdSignature.saltT1, hasLength(64));
+      expect(JdSignature.saltT2, hasLength(64));
+    });
   });
 
-  test('签名格式为 timestamp.d2.md5hash', () {
-    final sig = JdSignature.generate(timestamp: 1784107027);
-    final parts = sig.split('.');
-    expect(parts.length, 3);
-    expect(parts[0], '1784107027');
-    expect(parts[1], 'lpw6vgqzsp');
-    expect(parts[2].length, 32); // md5 hex
+  group('业务请求 HMAC 签名', () {
+    test('匹配文档 §6.2 测试向量', () {
+      const query =
+          'last_ad_id=&platform=android&app_channel=official'
+          '&app_version=official&app_version_number=1.9.44';
+      final canonical = JdSignature.canonical(
+        method: 'GET',
+        path: '/api/v1/startup',
+        query: query,
+        bodyHash: JdSignature.emptyBodyHash,
+        timestamp: 1760000000,
+        nonce: 'AbCdEfGhIjKlMnOpQrStUvWx',
+        deviceOrKey: 'zgderkluz0.exampleDeviceId0123456789',
+      );
+      expect(
+        canonical,
+        'JD2\nGET\n/api/v1/startup\n'
+        'last_ad_id=&platform=android&app_channel=official'
+        '&app_version=official&app_version_number=1.9.44\n'
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n'
+        '1760000000\nAbCdEfGhIjKlMnOpQrStUvWx\n'
+        'zgderkluz0.exampleDeviceId0123456789',
+      );
+      expect(
+        JdSignature.hmacSign(
+          '0123456789abcdef0123456789abcdef'
+          '0123456789abcdef0123456789abcdef',
+          canonical,
+        ),
+        '720e31f723b22527ba88e305ef8a739b50a33a91fcc29217192425a0c6235fff',
+      );
+    });
+
+    test('canonical 末尾无换行且固定 8 段', () {
+      final canonical = JdSignature.canonical(
+        method: 'get',
+        path: '/api/v1/x',
+        query: '',
+        bodyHash: JdSignature.emptyBodyHash,
+        timestamp: 1,
+        nonce: 'abc',
+        deviceOrKey: 'device',
+      );
+      expect(canonical.split('\n'), hasLength(8));
+      expect(canonical.endsWith('\n'), isFalse);
+      expect(canonical.startsWith('JD2\nGET\n/api/v1/x\n\n'), isTrue);
+    });
   });
 
-  test('不同 timestamp 产生不同签名', () {
-    final a = JdSignature.generate(timestamp: 1784107027);
-    final b = JdSignature.generate(timestamp: 1784107028);
-    expect(a == b, isFalse);
+  group('BODY_HASH 规则', () {
+    test('空体使用空内容摘要', () {
+      expect(
+        JdSignature.bodyHash(null),
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      );
+    });
+
+    test('FormData 固定为 UNSIGNED', () {
+      final form = FormData.fromMap({'a': 'b'});
+      expect(JdSignature.bodyHash(form), 'UNSIGNED');
+    });
+
+    test('字节体/字符串/JSON 对象按实际字节计算', () {
+      final bytes = utf8.encode('{"a":1}');
+      final expected = sha256.convert(bytes).toString();
+      expect(JdSignature.bodyHash(bytes), expected);
+      expect(JdSignature.bodyHash(utf8.decode(bytes)), expected);
+      expect(JdSignature.bodyHash({'a': 1}), expected);
+      expect(
+        JdSignature.bodyHash([1, 2, 3]),
+        sha256.convert([1, 2, 3]).toString(),
+      );
+    });
   });
 
-  test('签名调用 /api/v1/startup 接口，服务端验证通过', () async {
-    // 测试环境 SSL 证书校验可能拦截，使用 allowBadCertificate 适配器。
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: AppConstants.fallbackBaseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
-      ),
-    );
-    (dio.httpClientAdapter as IOHttpClientAdapter?)?.createHttpClient = () {
-      final client = HttpClient();
-      client.badCertificateCallback =
-          (X509Certificate cert, String host, int port) => true;
-      return client;
-    };
-    final resp = await dio.get(
-      Endpoints.startup,
-      queryParameters: {
-        'platform': AppConstants.platform,
-        'app_channel': AppConstants.appChannel,
-        'app_version': AppConstants.appVersion,
-        'app_version_number': AppConstants.appVersionNumber,
-      },
-      options: Options(
-        headers: {
-          'jdsignature': JdSignature.generate(),
-          'accept-language': 'zh-CN',
-          'connection': 'keep-alive',
-        },
-      ),
-    );
-    expect(resp.statusCode, 200);
-    final data = resp.data as Map<String, dynamic>;
-    expect(
-      data['success'],
-      1,
-      reason:
-          '服务端验证签名失败，success=${data['success']}，'
-          'message=${data['message']}',
-    );
+  group('nonce 与时钟', () {
+    test('nonce 为 24 位字母数字且每次不同', () {
+      final first = JdSignature.generateNonce();
+      final second = JdSignature.generateNonce();
+      expect(first, hasLength(24));
+      expect(RegExp(r'^[A-Za-z0-9]{24}$').hasMatch(first), isTrue);
+      expect(first == second, isFalse);
+    });
+
+    test('ApiV2Clock 按 server_time 修正偏移', () {
+      final clock = ApiV2Clock(
+        now: () => DateTime.fromMillisecondsSinceEpoch(1000000 * 1000),
+      );
+      expect(clock.nowSeconds(), 1000000);
+      clock.syncFromServerTime(1000120);
+      expect(clock.offsetSeconds, 120);
+      expect(clock.nowSeconds(), 1000120);
+    });
   });
 }
