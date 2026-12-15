@@ -3,11 +3,15 @@ class MoviePreviewArgs {
     required this.movieId,
     required this.title,
     required this.videoUrl,
+    this.failureMessage = '预告片播放失败',
   });
 
   final String movieId;
   final String title;
   final String videoUrl;
+
+  /// 播放失败时页面展示的提示文案；预告片入口沿用默认值。
+  final String failureMessage;
 
   /// 将 [videoUrl] 的 host 替换为当前选中线路 [lineBaseUrl] 的 host。
   ///

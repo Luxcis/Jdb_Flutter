@@ -2,69 +2,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/utils/online_play_url.dart';
 
 void main() {
-  group('isValidOnlinePlayTemplate', () {
-    test('包含占位符的 http/https 绝对地址有效', () {
-      expect(
-        isValidOnlinePlayTemplate('https://example.com/v/{number}'),
-        isTrue,
-      );
-      expect(
-        isValidOnlinePlayTemplate('http://example.com/{number}?x=1'),
-        isTrue,
-      );
+  group('isValidOnlinePlayBaseUrl', () {
+    test('http/https 绝对地址有效', () {
+      expect(isValidOnlinePlayBaseUrl('https://example.com'), isTrue);
+      expect(isValidOnlinePlayBaseUrl('http://example.com:8080/app'), isTrue);
     });
 
-    test('两侧空白被忽略', () {
-      expect(
-        isValidOnlinePlayTemplate('  https://example.com/v/{number}  '),
-        isTrue,
-      );
+    test('两侧空白与末尾斜杠被忽略', () {
+      expect(isValidOnlinePlayBaseUrl('  https://example.com/  '), isTrue);
     });
 
-    test('缺少占位符时无效', () {
-      expect(isValidOnlinePlayTemplate('https://example.com/v/'), isFalse);
+    test('包含占位符或花括号时无效', () {
+      expect(
+        isValidOnlinePlayBaseUrl('https://example.com/v/{number}'),
+        isFalse,
+      );
+      expect(isValidOnlinePlayBaseUrl('https://example.com/{x}'), isFalse);
     });
 
     test('非 http(s) 协议或缺少 host 时无效', () {
-      expect(isValidOnlinePlayTemplate('ftp://example.com/{number}'), isFalse);
-      expect(isValidOnlinePlayTemplate('{number}'), isFalse);
-      expect(isValidOnlinePlayTemplate('https:///{number}'), isFalse);
+      expect(isValidOnlinePlayBaseUrl('ftp://example.com'), isFalse);
+      expect(isValidOnlinePlayBaseUrl('/player/abc'), isFalse);
+      expect(isValidOnlinePlayBaseUrl('https:///app'), isFalse);
     });
 
     test('空串无效', () {
-      expect(isValidOnlinePlayTemplate(''), isFalse);
-      expect(isValidOnlinePlayTemplate('   '), isFalse);
+      expect(isValidOnlinePlayBaseUrl(''), isFalse);
+      expect(isValidOnlinePlayBaseUrl('   '), isFalse);
+    });
+  });
+
+  group('normalizeOnlinePlayBaseUrl', () {
+    test('去除两侧空白与末尾斜杠', () {
+      expect(
+        normalizeOnlinePlayBaseUrl('  https://example.com/app///  '),
+        'https://example.com/app',
+      );
     });
   });
 
   group('resolveOnlinePlayUrl', () {
-    test('番号 trim 并转小写后代入占位符', () {
+    test('基地址拼接 /player/{小写番号}', () {
       expect(
-        resolveOnlinePlayUrl(
-          'https://example.com/v/{number}',
-          '  IPX-538  ',
-        ).toString(),
-        'https://example.com/v/ipx-538',
+        resolveOnlinePlayUrl('https://example.com', '  IPX-538  ').toString(),
+        'https://example.com/player/ipx-538',
       );
     });
 
-    test('模板中的多个占位符都会被替换', () {
+    test('基地址带路径前缀与末尾斜杠', () {
       expect(
         resolveOnlinePlayUrl(
-          'https://example.com/{number}/play/{number}',
+          '  https://example.com/app/  ',
           'SSIS-001',
         ).toString(),
-        'https://example.com/ssis-001/play/ssis-001',
-      );
-    });
-
-    test('模板两侧空白被去除', () {
-      expect(
-        resolveOnlinePlayUrl(
-          '  https://example.com/v/{number}  ',
-          'ABC-1',
-        ).toString(),
-        'https://example.com/v/abc-1',
+        'https://example.com/app/player/ssis-001',
       );
     });
   });

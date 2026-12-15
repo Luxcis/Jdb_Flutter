@@ -194,18 +194,18 @@ class _CustomProxyDialogState extends State<CustomProxyDialog> {
   }
 }
 
-/// 在线播放地址输入弹窗：确定后弹出规整后的模板；允许清空以清除配置。
-class OnlinePlayTemplateDialog extends StatefulWidget {
-  const OnlinePlayTemplateDialog({super.key, required this.initialValue});
+/// 在线播放服务基地址输入弹窗：确定后弹出规整后的基地址；允许清空以清除配置。
+class OnlinePlayBaseUrlDialog extends StatefulWidget {
+  const OnlinePlayBaseUrlDialog({super.key, required this.initialValue});
 
   final String initialValue;
 
   @override
-  State<OnlinePlayTemplateDialog> createState() =>
-      _OnlinePlayTemplateDialogState();
+  State<OnlinePlayBaseUrlDialog> createState() =>
+      _OnlinePlayBaseUrlDialogState();
 }
 
-class _OnlinePlayTemplateDialogState extends State<OnlinePlayTemplateDialog> {
+class _OnlinePlayBaseUrlDialogState extends State<OnlinePlayBaseUrlDialog> {
   late final TextEditingController _controller;
   String? _errorText;
 
@@ -223,8 +223,8 @@ class _OnlinePlayTemplateDialogState extends State<OnlinePlayTemplateDialog> {
 
   void _submit() {
     final value = _controller.text.trim();
-    if (value.isNotEmpty && !isValidOnlinePlayTemplate(value)) {
-      setState(() => _errorText = '请输入含 $onlinePlayNumberPlaceholder 的完整地址');
+    if (value.isNotEmpty && !isValidOnlinePlayBaseUrl(value)) {
+      setState(() => _errorText = '请输入不含占位符的 http(s) 服务地址');
       return;
     }
     Navigator.pop(context, value);
@@ -239,7 +239,7 @@ class _OnlinePlayTemplateDialogState extends State<OnlinePlayTemplateDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
-            key: const Key('online-playback-template-input'),
+            key: const Key('online-playback-base-url-input'),
             controller: _controller,
             autofocus: true,
             keyboardType: TextInputType.url,
@@ -247,13 +247,13 @@ class _OnlinePlayTemplateDialogState extends State<OnlinePlayTemplateDialog> {
               if (_errorText != null) setState(() => _errorText = null);
             },
             decoration: InputDecoration(
-              hintText: 'https://example.com/$onlinePlayNumberPlaceholder',
+              hintText: 'https://example.com',
               errorText: _errorText,
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            '$onlinePlayNumberPlaceholder 会替换为影片番号；留空则使用内置播放源。',
+            '填写服务基地址，播放地址为 服务地址/player/番号；留空则使用内置播放源。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

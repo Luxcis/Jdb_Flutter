@@ -311,23 +311,38 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
-  /// 打开「在线播放」：已配置自定义地址模板时按番号直接构造链接，
-  /// 否则弹出内置播放源抽屉；最终用系统浏览器打开。
+  /// 打开「在线播放」：设置项已开启且配置了服务基地址时，进入应用内播放页
+  /// 播放 `{BaseUrl}/player/{番号}`；否则弹出内置播放源抽屉并用系统浏览器打开。
   Future<void> _openOnlinePlaySheet() async {
     final detail = _detail;
     if (detail == null) return;
-    final template = _onlinePlaybackTemplateOrNull();
-    final url = template != null && template.isNotEmpty
-        ? resolveOnlinePlayUrl(template, detail.number)
-        : await OnlinePlaySourceSheet.show(context, number: detail.number);
+    final baseUrl = _onlinePlaybackBaseUrlOrNull();
+    if (baseUrl != null && baseUrl.isNotEmpty) {
+      await context.push(
+        AppRoutes.moviePreviewLocation(detail.id),
+        extra: MoviePreviewArgs(
+          movieId: detail.id,
+          title: detail.title,
+          videoUrl: resolveOnlinePlayUrl(baseUrl, detail.number).toString(),
+          failureMessage: '播放失败',
+        ),
+      );
+      return;
+    }
+    final url = await OnlinePlaySourceSheet.show(
+      context,
+      number: detail.number,
+    );
     if (url == null || !mounted) return;
     await _launchOnlinePlayUrl(url);
   }
 
-  /// 读取自定义播放地址模板；未装配 Provider 时返回 null（沿用内置源）。
-  String? _onlinePlaybackTemplateOrNull() {
+  /// 读取已生效的自定义服务基地址；未装配 Provider、设置项未开启或未配置时返回 null。
+  String? _onlinePlaybackBaseUrlOrNull() {
     try {
-      return context.read<SettingsProvider>().onlinePlaybackTemplate;
+      final settings = context.read<SettingsProvider>();
+      if (!settings.onlinePlaybackSettingVisible) return null;
+      return settings.onlinePlaybackBaseUrl;
     } on ProviderNotFoundException {
       return null;
     }

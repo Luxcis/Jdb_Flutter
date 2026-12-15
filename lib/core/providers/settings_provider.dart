@@ -10,23 +10,23 @@ class SettingsProvider extends ChangeNotifier {
   final SharedPreferences _prefs;
   bool _blurMovieImages = true;
   String _githubProxy = '';
-  String _onlinePlaybackTemplate = '';
+  String _onlinePlaybackBaseUrl = '';
   bool _onlinePlaybackSettingVisible = false;
 
   bool get blurMovieImages => _blurMovieImages;
   String get githubProxy => _githubProxy;
 
-  /// 自定义在线播放地址模板；空串表示未配置，详情页沿用内置播放源。
-  String get onlinePlaybackTemplate => _onlinePlaybackTemplate;
+  /// 自定义在线播放服务基地址；空串表示未配置，详情页沿用内置播放源。
+  String get onlinePlaybackBaseUrl => _onlinePlaybackBaseUrl;
   bool get onlinePlaybackSettingVisible => _onlinePlaybackSettingVisible;
 
   static Future<SettingsProvider> create(SharedPreferences prefs) async {
     final p = SettingsProvider._(prefs);
     p._blurMovieImages = prefs.getBool(StorageKeys.blurMovieImages) ?? true;
     p._githubProxy = prefs.getString(StorageKeys.githubProxy) ?? '';
-    final storedTemplate = prefs.getString(StorageKeys.onlinePlaybackTemplate);
-    p._onlinePlaybackTemplate = isValidOnlinePlayTemplate(storedTemplate ?? '')
-        ? normalizeOnlinePlayTemplate(storedTemplate!)
+    final storedBaseUrl = prefs.getString(StorageKeys.onlinePlaybackBaseUrl);
+    p._onlinePlaybackBaseUrl = isValidOnlinePlayBaseUrl(storedBaseUrl ?? '')
+        ? normalizeOnlinePlayBaseUrl(storedBaseUrl!)
         : '';
     p._onlinePlaybackSettingVisible =
         prefs.getBool(StorageKeys.onlinePlaybackSettingVisible) ?? false;
@@ -39,15 +39,15 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 保存在线播放地址模板；空串清除配置，非法模板忽略并保持现状。
-  Future<void> setOnlinePlaybackTemplate(String value) async {
-    final normalized = normalizeOnlinePlayTemplate(value);
-    if (normalized.isNotEmpty && !isValidOnlinePlayTemplate(normalized)) {
+  /// 保存在线播放服务基地址；空串清除配置，非法地址忽略并保持现状。
+  Future<void> setOnlinePlaybackBaseUrl(String value) async {
+    final normalized = normalizeOnlinePlayBaseUrl(value);
+    if (normalized.isNotEmpty && !isValidOnlinePlayBaseUrl(normalized)) {
       return;
     }
-    if (_onlinePlaybackTemplate == normalized) return;
-    _onlinePlaybackTemplate = normalized;
-    await _prefs.setString(StorageKeys.onlinePlaybackTemplate, normalized);
+    if (_onlinePlaybackBaseUrl == normalized) return;
+    _onlinePlaybackBaseUrl = normalized;
+    await _prefs.setString(StorageKeys.onlinePlaybackBaseUrl, normalized);
     notifyListeners();
   }
 
