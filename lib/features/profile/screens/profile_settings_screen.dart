@@ -261,8 +261,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final onlinePlaybackSettingVisible = context.select<SettingsProvider, bool>(
       (s) => s.onlinePlaybackSettingVisible,
     );
-    final onlinePlaybackTemplate = context.select<SettingsProvider, String>(
-      (s) => s.onlinePlaybackTemplate,
+    final onlinePlaybackBaseUrl = context.select<SettingsProvider, String>(
+      (s) => s.onlinePlaybackBaseUrl,
     );
     final updateCheckButton = ListenableBuilder(
       listenable: _updateCheckSession,
@@ -319,16 +319,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       ),
       if (onlinePlaybackSettingVisible)
         ListTile(
-          key: const Key('online-playback-template'),
+          key: const Key('online-playback-base-url'),
           leading: const Icon(Icons.smart_display_outlined),
           title: const Text('在线播放地址'),
           subtitle: Text(
-            onlinePlaybackTemplate.isEmpty ? '未配置' : onlinePlaybackTemplate,
+            onlinePlaybackBaseUrl.isEmpty ? '未配置' : onlinePlaybackBaseUrl,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _editOnlinePlaybackTemplate(),
+          onTap: () => _editOnlinePlaybackBaseUrl(),
         ),
       ListTile(
         leading: const Icon(Icons.info_outline),
@@ -434,19 +434,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  Future<void> _editOnlinePlaybackTemplate() async {
+  Future<void> _editOnlinePlaybackBaseUrl() async {
     final settingsProvider = context.read<SettingsProvider>();
-    final template = await showDialog<String>(
+    final baseUrl = await showDialog<String>(
       context: context,
-      builder: (_) => OnlinePlayTemplateDialog(
-        initialValue: settingsProvider.onlinePlaybackTemplate,
+      builder: (_) => OnlinePlayBaseUrlDialog(
+        initialValue: settingsProvider.onlinePlaybackBaseUrl,
       ),
     );
-    if (template == null || !mounted) return;
-    await settingsProvider.setOnlinePlaybackTemplate(template);
+    if (baseUrl == null || !mounted) return;
+    await settingsProvider.setOnlinePlaybackBaseUrl(baseUrl);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(template.trim().isEmpty ? '已清除播放地址' : '播放地址已保存')),
+      SnackBar(content: Text(baseUrl.trim().isEmpty ? '已清除播放地址' : '播放地址已保存')),
     );
   }
 }

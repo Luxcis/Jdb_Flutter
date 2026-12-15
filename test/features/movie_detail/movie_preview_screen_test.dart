@@ -88,6 +88,31 @@ void main() {
     expect(find.byTooltip('返回'), findsOneWidget);
   });
 
+  testWidgets('自定义失败文案在播放失败时显示且标题使用影片标题', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MoviePreviewScreen(
+          args: const MoviePreviewArgs(
+            movieId: 'm1',
+            title: '测试影片',
+            videoUrl: 'file:///tmp/online.m3u8',
+            failureMessage: '播放失败',
+          ),
+          playbackFactory: (_) => _FakePlayback(),
+          orientationSetter: (_) async {},
+          systemUiCoordinator: _testSystemUiCoordinator,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('测试影片'), findsOneWidget);
+    expect(find.text('播放失败'), findsOneWidget);
+    expect(find.text('预告片播放失败'), findsNothing);
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.byTooltip('返回'), findsOneWidget);
+  });
+
   testWidgets('非法 URL 显示失败提示且不创建播放驱动', (tester) async {
     var factoryCalls = 0;
 
