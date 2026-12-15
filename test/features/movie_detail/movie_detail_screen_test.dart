@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/network/testing/fake_adapter.dart';
+import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/core/widgets/actor_card.dart';
@@ -29,6 +30,7 @@ import 'package:jade/features/movie_detail/widgets/top_ranking_tile.dart';
 import 'package:jade/features/movie_detail/widgets/watched_review_sheet.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TokenProvider implements TokenProvider {
@@ -2914,5 +2916,115 @@ void main() {
 
     expect(find.text('评分: '), findsOneWidget);
     expect(find.byType(TopRankingTile), findsNothing);
+  });
+
+  testWidgets('未配置播放地址时点击在线播放弹出内置源抽屉', (tester) async {
+    final adapter = await _setupApiClient();
+    _enqueueMinimalDetail(adapter);
+    adapter.enqueue('/api/v2/movies/m1/magnets', {
+      'success': 1,
+      'data': {'magnets': <Map<String, dynamic>>[]},
+    });
+    adapter.enqueue(Endpoints.listsRelated, {
+      'success': 1,
+      'data': {'lists': <Map<String, dynamic>>[]},
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: const MaterialApp(home: MovieDetailScreen(id: 'm1')),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byKey(const Key('movie-online-play-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('选择在线播放源'), findsOneWidget);
+    expect(find.byKey(const Key('online-play-source-missav')), findsOneWidget);
+  });
+
+  testWidgets('配置服务基地址且设置项开启时点击在线播放进入应用内播放页', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackSettingVisible: true,
+      StorageKeys.onlinePlaybackBaseUrl: 'https://example.com/app/',
+    });
+    final adapter = await _setupApiClient();
+    _enqueueMinimalDetail(adapter);
+    adapter.enqueue('/api/v2/movies/m1/magnets', {
+      'success': 1,
+      'data': {'magnets': <Map<String, dynamic>>[]},
+    });
+    adapter.enqueue(Endpoints.listsRelated, {
+      'success': 1,
+      'data': {'lists': <Map<String, dynamic>>[]},
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    addTearDown(settings.dispose);
+    Object? capturedArgs;
+    final router = _buildMovieDetailRouter(
+      onPreviewExtra: (extra) => capturedArgs = extra,
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byKey(const Key('movie-online-play-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(router.state.uri.path, '/movie/m1/preview');
+    expect(capturedArgs, isA<MoviePreviewArgs>());
+    final args = capturedArgs! as MoviePreviewArgs;
+    expect(args.movieId, 'm1');
+    expect(args.title, '测试影片');
+    expect(args.videoUrl, 'https://example.com/app/player/ssis-001');
+    expect(args.failureMessage, '播放失败');
+    expect(find.text('选择在线播放源'), findsNothing);
+  });
+
+  testWidgets('设置项未开启时即使已保存服务地址仍弹出内置源抽屉', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackBaseUrl: 'https://example.com',
+    });
+    final adapter = await _setupApiClient();
+    _enqueueMinimalDetail(adapter);
+    adapter.enqueue('/api/v2/movies/m1/magnets', {
+      'success': 1,
+      'data': {'magnets': <Map<String, dynamic>>[]},
+    });
+    adapter.enqueue(Endpoints.listsRelated, {
+      'success': 1,
+      'data': {'lists': <Map<String, dynamic>>[]},
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: const MaterialApp(home: MovieDetailScreen(id: 'm1')),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byKey(const Key('movie-online-play-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('选择在线播放源'), findsOneWidget);
   });
 }

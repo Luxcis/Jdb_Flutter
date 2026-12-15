@@ -1,24 +1,16 @@
-import 'dart:async';
-import 'dart:convert';
-
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/constants/app_constants.dart';
 import 'package:jade/core/models/startup.dart';
 import 'package:jade/core/network/api_client.dart';
-import 'package:jade/core/network/api_exception.dart';
 import 'package:jade/core/network/cache_service.dart';
 import 'package:jade/core/network/domain_manager.dart';
-import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/core/providers/theme_provider.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/features/profile/screens/profile_sub_screens.dart';
 import 'package:jade/features/profile/services/app_version_service.dart';
-import 'package:jade/core/services/token_authentication_service.dart';
-import 'package:jade/features/profile/widgets/token_authentication_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jade/core/storage/testing/in_memory_secure_store.dart';
@@ -55,36 +47,6 @@ final class _FailingAppVersionService implements AppVersionService {
   Future<String> loadVersion() => Future.error(StateError('unavailable'));
 }
 
-final class _FakeTokenAuthenticationService
-    implements TokenAuthenticationService {
-  _FakeTokenAuthenticationService({this.user, this.error});
-
-  final Map<String, dynamic>? user;
-  final Object? error;
-  var calls = 0;
-  String? lastToken;
-
-  @override
-  Future<Map<String, dynamic>> authenticate(String token) async {
-    calls++;
-    lastToken = token;
-    if (error case final error?) throw error;
-    return user!;
-  }
-}
-
-final class _CompletingTokenAuthenticationService
-    implements TokenAuthenticationService {
-  final completer = Completer<Map<String, dynamic>>();
-  var calls = 0;
-
-  @override
-  Future<Map<String, dynamic>> authenticate(String token) {
-    calls++;
-    return completer.future;
-  }
-}
-
 Future<
   ({
     AuthProvider auth,
@@ -96,9 +58,6 @@ Future<
 _pumpSettings(
   WidgetTester tester, {
   required AppVersionService appVersionService,
-  TokenAuthenticationService? tokenAuthenticationService,
-  String? initialToken,
-  Map<String, dynamic>? initialUser,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -107,9 +66,6 @@ _pumpSettings(
   final domainManager = await DomainManager.load(prefs);
   final secure = InMemorySecureValueStore();
   final auth = await AuthProvider.create(prefs, secure: secure);
-  if (initialToken != null && initialUser != null) {
-    await auth.login(token: initialToken, user: initialUser);
-  }
 
   await tester.pumpWidget(
     MultiProvider(
@@ -123,7 +79,6 @@ _pumpSettings(
         home: ProfileSettingsScreen(
           cacheService: _FakeCacheService(),
           appVersionService: appVersionService,
-          tokenAuthenticationService: tokenAuthenticationService,
         ),
       ),
     ),
@@ -440,225 +395,6 @@ void main() {
     expect(find.text('未知'), findsOneWidget);
   });
 
-  testWidgets('2 秒内第五次点击当前版本才打开 Token 弹窗', (tester) async {
-    final subject = await _pumpSettings(
-      tester,
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: _FakeTokenAuthenticationService(
-        user: {'id': 1},
-      ),
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-
-    for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pump();
-    expect(find.text('认证 Token'), findsNothing);
-
-    await tester.tap(find.text('当前版本'));
-    await tester.pumpAndSettle();
-    expect(find.text('认证 Token'), findsOneWidget);
-    expect(find.text('输入新的认证 Token 将覆盖当前登录信息。'), findsOneWidget);
-  });
-
-  testWidgets('版本点击超过 2 秒后重新计数', (tester) async {
-    final subject = await _pumpSettings(
-      tester,
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: _FakeTokenAuthenticationService(
-        user: {'id': 1},
-      ),
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-
-    for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pump(const Duration(seconds: 2));
-    await tester.tap(find.text('当前版本'));
-    await tester.pump();
-
-    expect(find.text('认证 Token'), findsNothing);
-  });
-
-  testWidgets('Token 验证成功后覆盖并持久化完整登录状态', (tester) async {
-    final service = _FakeTokenAuthenticationService(
-      user: {
-        'id': 10,
-        'username': 'replacement-user',
-        'email': 'replacement@example.invalid',
-      },
-    );
-    final subject = await _pumpSettings(
-      tester,
-      initialToken: 'old-token',
-      initialUser: {'id': 1, 'username': 'old-user'},
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: service,
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '  replacement-token  ');
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-
-    expect(service.calls, 1);
-    expect(service.lastToken, 'replacement-token');
-    expect(subject.auth.token, 'replacement-token');
-    expect(subject.auth.user?['username'], 'replacement-user');
-    expect(jsonDecode(subject.secure[StorageKeys.authSession]!), {
-      'token': 'replacement-token',
-      'user': {
-        'id': 10,
-        'username': 'replacement-user',
-        'email': 'replacement@example.invalid',
-      },
-    });
-    expect(find.text('认证 Token'), findsNothing);
-    expect(find.text('认证 Token 已更新'), findsOneWidget);
-  });
-
-  testWidgets('DioException 服务端 message 回显候选 Token 时逐次脱敏并允许重试', (tester) async {
-    const candidateToken = 'candidate-ui-secret-93c';
-    final service = _FakeTokenAuthenticationService(
-      error: DioException(
-        requestOptions: RequestOptions(path: Endpoints.users),
-        error: const ApiException(
-          action: ApiErrorActions.jwtVerificationError,
-          message:
-              '服务端拒绝 candidate-ui-secret-93c；'
-              '请替换 candidate-ui-secret-93c',
-        ),
-      ),
-    );
-    final subject = await _pumpSettings(
-      tester,
-      initialToken: 'old-token',
-      initialUser: {'id': 1, 'username': 'old-user'},
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: service,
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), candidateToken);
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('认证 Token'), findsOneWidget);
-    expect(
-      find.text(
-        '服务端拒绝 [REDACTED_SECRET]；'
-        '请替换 [REDACTED_SECRET]',
-      ),
-      findsOneWidget,
-    );
-    final renderedText = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
-        .join('\n');
-    expect(renderedText, isNot(contains(candidateToken)));
-    expect(subject.auth.token, 'old-token');
-    expect(subject.auth.user?['username'], 'old-user');
-    expect(jsonDecode(subject.secure[StorageKeys.authSession]!), {
-      'token': 'old-token',
-      'user': {'id': 1, 'username': 'old-user'},
-    });
-
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-
-    expect(service.calls, 2);
-    expect(
-      find.text(
-        '服务端拒绝 [REDACTED_SECRET]；'
-        '请替换 [REDACTED_SECRET]',
-      ),
-      findsOneWidget,
-    );
-    expect(subject.auth.token, 'old-token');
-  });
-
-  testWidgets('空 Token 不发起验证', (tester) async {
-    final service = _FakeTokenAuthenticationService(user: {'id': 1});
-    final subject = await _pumpSettings(
-      tester,
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: service,
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), '   ');
-    await tester.tap(find.text('确定'));
-    await tester.pump();
-
-    expect(service.calls, 0);
-    expect(find.text('认证 Token'), findsOneWidget);
-  });
-
-  testWidgets('会话保存失败时弹窗保留且不显示成功状态', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: TokenAuthenticationDialog(
-          authenticate: (_) async => {'id': 1, 'username': 'token-user'},
-          saveSession: ({required token, required user}) async {
-            throw StateError('storage unavailable');
-          },
-        ),
-      ),
-    );
-
-    await tester.enterText(find.byType(TextField), 'candidate-token');
-    await tester.tap(find.text('确定'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('认证 Token'), findsOneWidget);
-    expect(find.text('保存失败，请重试'), findsOneWidget);
-    expect(find.text('认证 Token 已更新'), findsNothing);
-  });
-
-  testWidgets('验证期间阻止重复提交', (tester) async {
-    final service = _CompletingTokenAuthenticationService();
-    final subject = await _pumpSettings(
-      tester,
-      appVersionService: const _FixedAppVersionService('0.7.1'),
-      tokenAuthenticationService: service,
-    );
-    addTearDown(subject.dispose);
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('当前版本'));
-    }
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'candidate-token');
-
-    await tester.tap(find.text('确定'));
-    await tester.tap(find.text('确定'));
-    await tester.pump();
-
-    expect(service.calls, 1);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    service.completer.complete({'id': 1, 'username': 'token-user'});
-    await tester.pumpAndSettle();
-  });
-
   testWidgets('GitHub 代理：默认不使用代理，点击弹出弹窗选择后保存', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -769,5 +505,157 @@ void main() {
     // 未保存
     expect(settings.githubProxy, '');
     expect(prefs.getString(StorageKeys.githubProxy), isNull);
+  });
+
+  testWidgets('在线播放地址默认不可见，连点当前版本 5 次后显示并持久化', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(settings.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('online-playback-base-url')), findsNothing);
+    expect(find.text('在线播放地址'), findsNothing);
+
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.text('当前版本'));
+      await tester.pump();
+    }
+    expect(find.byKey(const Key('online-playback-base-url')), findsNothing);
+
+    await tester.tap(find.text('当前版本'));
+    await tester.pumpAndSettle();
+
+    expect(settings.onlinePlaybackSettingVisible, isTrue);
+    expect(prefs.getBool(StorageKeys.onlinePlaybackSettingVisible), isTrue);
+    expect(find.text('在线播放地址'), findsOneWidget);
+    expect(find.text('未配置'), findsOneWidget);
+    expect(find.text('已显示在线播放设置'), findsOneWidget);
+  });
+
+  testWidgets('在线播放地址输入并保存后持久化，重启后仍显示', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final first = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(first.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: first),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('当前版本'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('online-playback-base-url')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('online-playback-base-url-input')),
+      'https://example.com/app/',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    expect(first.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(
+      prefs.getString(StorageKeys.onlinePlaybackBaseUrl),
+      'https://example.com/app',
+    );
+
+    // 模拟重启：以同一份 prefs 创建新的 Provider 与页面。
+    final restarted = await SettingsProvider.create(prefs);
+    addTearDown(restarted.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: restarted),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(restarted.onlinePlaybackSettingVisible, isTrue);
+    expect(restarted.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(find.text('在线播放地址'), findsOneWidget);
+    expect(find.text('https://example.com/app'), findsOneWidget);
+  });
+
+  testWidgets('在线播放地址包含占位符时提示错误且不保存', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackSettingVisible: true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = await SettingsProvider.create(prefs);
+    final theme = await ThemeProvider.create();
+    final dm = await DomainManager.load(prefs);
+    addTearDown(settings.dispose);
+    addTearDown(theme.dispose);
+    addTearDown(dm.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: theme),
+          ChangeNotifierProvider.value(value: dm),
+        ],
+        child: MaterialApp(
+          home: ProfileSettingsScreen(cacheService: _FakeCacheService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('online-playback-base-url')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('online-playback-base-url-input')),
+      'https://example.com/v/{number}',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('请输入不含占位符的 http(s) 服务地址'), findsOneWidget);
+    expect(find.text('在线播放地址'), findsWidgets);
+    expect(settings.onlinePlaybackBaseUrl, '');
+    expect(prefs.getString(StorageKeys.onlinePlaybackBaseUrl), isNull);
   });
 }

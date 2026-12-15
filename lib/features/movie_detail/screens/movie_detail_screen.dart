@@ -7,6 +7,8 @@ import 'package:jade/core/models/list_model.dart';
 import 'package:jade/core/models/magnet.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/network/api_exception.dart';
+import 'package:jade/core/providers/settings_provider.dart';
+import 'package:jade/core/utils/online_play_url.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
@@ -19,6 +21,7 @@ import 'package:jade/features/movie_detail/widgets/basic_info_widgets.dart';
 import 'package:jade/features/movie_detail/widgets/online_play_source_sheet.dart';
 import 'package:jade/features/movie_detail/widgets/save_to_list_sheet.dart';
 import 'package:jade/features/movie_detail/widgets/watched_review_sheet.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MovieDetailScreen extends StatefulWidget {
@@ -308,16 +311,41 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
-  /// 打开「在线播放」源选择抽屉；点选后用系统浏览器打开对应链接。
+  /// 打开「在线播放」：设置项已开启且配置了服务基地址时，进入应用内播放页
+  /// 播放 `{BaseUrl}/player/{番号}`；否则弹出内置播放源抽屉并用系统浏览器打开。
   Future<void> _openOnlinePlaySheet() async {
     final detail = _detail;
     if (detail == null) return;
+    final baseUrl = _onlinePlaybackBaseUrlOrNull();
+    if (baseUrl != null && baseUrl.isNotEmpty) {
+      await context.push(
+        AppRoutes.moviePreviewLocation(detail.id),
+        extra: MoviePreviewArgs(
+          movieId: detail.id,
+          title: detail.title,
+          videoUrl: resolveOnlinePlayUrl(baseUrl, detail.number).toString(),
+          failureMessage: '播放失败',
+        ),
+      );
+      return;
+    }
     final url = await OnlinePlaySourceSheet.show(
       context,
       number: detail.number,
     );
     if (url == null || !mounted) return;
     await _launchOnlinePlayUrl(url);
+  }
+
+  /// 读取已生效的自定义服务基地址；未装配 Provider、设置项未开启或未配置时返回 null。
+  String? _onlinePlaybackBaseUrlOrNull() {
+    try {
+      final settings = context.read<SettingsProvider>();
+      if (!settings.onlinePlaybackSettingVisible) return null;
+      return settings.onlinePlaybackBaseUrl;
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   /// 用外部浏览器打开链接；调起失败时提示且不影响后续再次使用。

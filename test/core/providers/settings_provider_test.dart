@@ -90,4 +90,83 @@ void main() {
     expect(provider.githubProxy, '');
     expect(prefs.getString(StorageKeys.githubProxy), '');
   });
+
+  test('在线播放地址默认未配置且设置项默认隐藏', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+
+    expect(provider.onlinePlaybackBaseUrl, '');
+    expect(provider.onlinePlaybackSettingVisible, isFalse);
+  });
+
+  test('恢复已保存的在线播放服务地址与设置项可见状态', () async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackBaseUrl: 'https://example.com/app/',
+      StorageKeys.onlinePlaybackSettingVisible: true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+
+    expect(provider.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(provider.onlinePlaybackSettingVisible, isTrue);
+  });
+
+  test('已保存的在线播放地址不合法时回退为未配置', () async {
+    SharedPreferences.setMockInitialValues({
+      StorageKeys.onlinePlaybackBaseUrl: 'https://example.com/v/{number}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+
+    expect(provider.onlinePlaybackBaseUrl, '');
+  });
+
+  test('保存在线播放服务地址后持久化并通知监听者，非法地址被忽略', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+    var notifications = 0;
+    provider.addListener(() => notifications++);
+
+    await provider.setOnlinePlaybackBaseUrl('  https://example.com/app/  ');
+    expect(provider.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(
+      prefs.getString(StorageKeys.onlinePlaybackBaseUrl),
+      'https://example.com/app',
+    );
+    expect(notifications, 1);
+
+    await provider.setOnlinePlaybackBaseUrl('https://example.com/{number}');
+    expect(provider.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(notifications, 1);
+
+    await provider.setOnlinePlaybackBaseUrl('ftp://example.com');
+    expect(provider.onlinePlaybackBaseUrl, 'https://example.com/app');
+    expect(notifications, 1);
+  });
+
+  test('保存空地址清除配置并持久化', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+    await provider.setOnlinePlaybackBaseUrl('https://example.com/app');
+
+    await provider.setOnlinePlaybackBaseUrl('   ');
+
+    expect(provider.onlinePlaybackBaseUrl, '');
+    expect(prefs.getString(StorageKeys.onlinePlaybackBaseUrl), '');
+  });
+
+  test('揭示在线播放设置后持久化，重复揭示不再通知', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final provider = await SettingsProvider.create(prefs);
+    var notifications = 0;
+    provider.addListener(() => notifications++);
+
+    await provider.revealOnlinePlaybackSetting();
+    expect(provider.onlinePlaybackSettingVisible, isTrue);
+    expect(prefs.getBool(StorageKeys.onlinePlaybackSettingVisible), isTrue);
+    expect(notifications, 1);
+
+    await provider.revealOnlinePlaybackSetting();
+    expect(notifications, 1);
+  });
 }

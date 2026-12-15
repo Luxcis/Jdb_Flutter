@@ -175,9 +175,9 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      '预告片播放失败',
-                      style: TextStyle(color: Colors.white),
+                    Text(
+                      widget.args?.failureMessage ?? '预告片播放失败',
+                      style: const TextStyle(color: Colors.white),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton(

@@ -6,19 +6,15 @@ import 'package:http/http.dart' as http;
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/cache_service.dart';
 import 'package:jade/core/network/domain_manager.dart';
-import 'package:jade/core/providers/auth_provider.dart';
-import 'package:jade/core/providers/following_tags_provider.dart';
 import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/core/providers/theme_provider.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/features/profile/services/app_version_service.dart';
 import 'package:jade/features/profile/services/update_check_session.dart';
-import 'package:jade/core/services/token_authentication_service.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
 import 'package:jade/features/profile/services/update_service.dart';
 import 'package:jade/features/profile/widgets/profile_pickers.dart';
 import 'package:jade/features/profile/widgets/profile_update_dialog.dart';
-import 'package:jade/features/profile/widgets/token_authentication_dialog.dart';
 import 'package:jade/router/routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:open_filex/open_filex.dart';
@@ -29,7 +25,6 @@ class ProfileSettingsScreen extends StatefulWidget {
     super.key,
     this.cacheService,
     this.appVersionService,
-    this.tokenAuthenticationService,
     this.updateCheckSession,
     this.updateHttpClient,
     this.aiTranslationSettingsStore,
@@ -37,7 +32,6 @@ class ProfileSettingsScreen extends StatefulWidget {
 
   final CacheService? cacheService;
   final AppVersionService? appVersionService;
-  final TokenAuthenticationService? tokenAuthenticationService;
 
   /// 检查更新结论的会话级记录；默认共享进程级单例（测试可注入独立实例）。
   final UpdateCheckSession? updateCheckSession;
@@ -53,12 +47,12 @@ class ProfileSettingsScreen extends StatefulWidget {
 }
 
 class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
-  static const _tokenTapWindow = Duration(seconds: 2);
+  static const _versionTapWindow = Duration(seconds: 2);
 
   late final CacheService _cacheService;
   late final AppVersionService _appVersionService;
   late final UpdateCheckSession _updateCheckSession;
-  Timer? _tokenTapTimer;
+  Timer? _versionTapTimer;
   var _versionTapCount = 0;
   int? _cacheSizeBytes;
   String _appVersion = '…';
@@ -83,67 +77,29 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   void _onVersionTap() {
+    final settings = context.read<SettingsProvider>();
+    if (settings.onlinePlaybackSettingVisible) return;
     if (_versionTapCount == 0) {
-      _tokenTapTimer = Timer(_tokenTapWindow, _resetVersionTapCount);
+      _versionTapTimer = Timer(_versionTapWindow, _resetVersionTapCount);
     }
     _versionTapCount++;
     if (_versionTapCount < 5) return;
     _resetVersionTapCount();
-    unawaited(_openTokenAuthenticationDialog());
+    unawaited(settings.revealOnlinePlaybackSetting());
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已显示在线播放设置')));
   }
 
   void _resetVersionTapCount() {
-    _tokenTapTimer?.cancel();
-    _tokenTapTimer = null;
+    _versionTapTimer?.cancel();
+    _versionTapTimer = null;
     _versionTapCount = 0;
-  }
-
-  Future<void> _openTokenAuthenticationDialog() async {
-    final auth = context.read<AuthProvider>();
-    final following = _followingTagsProviderOrNull();
-    final service =
-        widget.tokenAuthenticationService ??
-        ApiTokenAuthenticationService(ApiClient.instance);
-    final updated = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => TokenAuthenticationDialog(
-        authenticate: service.authenticate,
-        saveSession: ({required token, required user}) async {
-          // 换号成功后必须清理上一账号的关注标签缓存，避免冷启动把旧标签
-          // 作为 batch_push 推给新账号；清理失败不影响已保存的会话。
-          await auth.login(token: token, user: user);
-          if (following == null) return;
-          try {
-            await following.clear();
-          } catch (error, stackTrace) {
-            debugPrint(
-              'Profile token switch following tags clear failed: '
-              '$error\n$stackTrace',
-            );
-          }
-        },
-      ),
-    );
-    if (updated == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('认证 Token 已更新')));
-    }
-  }
-
-  /// 关注标签缓存是可选依赖：设置页在独立测试等场景可能未装配 Provider。
-  FollowingTagsProvider? _followingTagsProviderOrNull() {
-    try {
-      return context.read<FollowingTagsProvider>();
-    } on ProviderNotFoundException {
-      return null;
-    }
   }
 
   @override
   void dispose() {
-    _tokenTapTimer?.cancel();
+    _versionTapTimer?.cancel();
     super.dispose();
   }
 
@@ -302,6 +258,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
     final dm = context.watch<DomainManager>();
     final themeMode = context.watch<ThemeProvider>().themeMode;
+    final onlinePlaybackSettingVisible = context.select<SettingsProvider, bool>(
+      (s) => s.onlinePlaybackSettingVisible,
+    );
+    final onlinePlaybackBaseUrl = context.select<SettingsProvider, String>(
+      (s) => s.onlinePlaybackBaseUrl,
+    );
     final updateCheckButton = ListenableBuilder(
       listenable: _updateCheckSession,
       builder: (context, _) => _buildUpdateButton(_updateCheckSession.status),
@@ -355,6 +317,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         trailing: const Icon(Icons.chevron_right),
         onTap: _openAiTranslationSettings,
       ),
+      if (onlinePlaybackSettingVisible)
+        ListTile(
+          key: const Key('online-playback-base-url'),
+          leading: const Icon(Icons.smart_display_outlined),
+          title: const Text('在线播放地址'),
+          subtitle: Text(
+            onlinePlaybackBaseUrl.isEmpty ? '未配置' : onlinePlaybackBaseUrl,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editOnlinePlaybackBaseUrl(),
+        ),
       ListTile(
         leading: const Icon(Icons.info_outline),
         title: const Text('当前版本'),
@@ -456,6 +431,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       context: context,
       builder: (sheetContext) =>
           GithubProxyPickerSheet(settingsProvider: settingsProvider),
+    );
+  }
+
+  Future<void> _editOnlinePlaybackBaseUrl() async {
+    final settingsProvider = context.read<SettingsProvider>();
+    final baseUrl = await showDialog<String>(
+      context: context,
+      builder: (_) => OnlinePlayBaseUrlDialog(
+        initialValue: settingsProvider.onlinePlaybackBaseUrl,
+      ),
+    );
+    if (baseUrl == null || !mounted) return;
+    await settingsProvider.setOnlinePlaybackBaseUrl(baseUrl);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(baseUrl.trim().isEmpty ? '已清除播放地址' : '播放地址已保存')),
     );
   }
 }

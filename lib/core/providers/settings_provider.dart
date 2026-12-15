@@ -3,26 +3,58 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/core/utils/github_proxy.dart';
+import 'package:jade/core/utils/online_play_url.dart';
 
 class SettingsProvider extends ChangeNotifier {
   SettingsProvider._(this._prefs);
   final SharedPreferences _prefs;
   bool _blurMovieImages = true;
   String _githubProxy = '';
+  String _onlinePlaybackBaseUrl = '';
+  bool _onlinePlaybackSettingVisible = false;
 
   bool get blurMovieImages => _blurMovieImages;
   String get githubProxy => _githubProxy;
+
+  /// 自定义在线播放服务基地址；空串表示未配置，详情页沿用内置播放源。
+  String get onlinePlaybackBaseUrl => _onlinePlaybackBaseUrl;
+  bool get onlinePlaybackSettingVisible => _onlinePlaybackSettingVisible;
 
   static Future<SettingsProvider> create(SharedPreferences prefs) async {
     final p = SettingsProvider._(prefs);
     p._blurMovieImages = prefs.getBool(StorageKeys.blurMovieImages) ?? true;
     p._githubProxy = prefs.getString(StorageKeys.githubProxy) ?? '';
+    final storedBaseUrl = prefs.getString(StorageKeys.onlinePlaybackBaseUrl);
+    p._onlinePlaybackBaseUrl = isValidOnlinePlayBaseUrl(storedBaseUrl ?? '')
+        ? normalizeOnlinePlayBaseUrl(storedBaseUrl!)
+        : '';
+    p._onlinePlaybackSettingVisible =
+        prefs.getBool(StorageKeys.onlinePlaybackSettingVisible) ?? false;
     return p;
   }
 
   Future<void> setBlurMovieImages(bool value) async {
     _blurMovieImages = value;
     await _prefs.setBool(StorageKeys.blurMovieImages, value);
+    notifyListeners();
+  }
+
+  /// 保存在线播放服务基地址；空串清除配置，非法地址忽略并保持现状。
+  Future<void> setOnlinePlaybackBaseUrl(String value) async {
+    final normalized = normalizeOnlinePlayBaseUrl(value);
+    if (normalized.isNotEmpty && !isValidOnlinePlayBaseUrl(normalized)) {
+      return;
+    }
+    if (_onlinePlaybackBaseUrl == normalized) return;
+    _onlinePlaybackBaseUrl = normalized;
+    await _prefs.setString(StorageKeys.onlinePlaybackBaseUrl, normalized);
+    notifyListeners();
+  }
+
+  Future<void> revealOnlinePlaybackSetting() async {
+    if (_onlinePlaybackSettingVisible) return;
+    _onlinePlaybackSettingVisible = true;
+    await _prefs.setBool(StorageKeys.onlinePlaybackSettingVisible, true);
     notifyListeners();
   }
 
