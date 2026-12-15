@@ -86,7 +86,7 @@ class StartupApiClient implements StartupApi, StartupDomainRotator {
         'platform': 'android',
         'app_channel': 'google',
         'app_version': 'official',
-        'app_version_number': '1.9.29',
+        'app_version_number': '1.9.44',
       },
     );
     return StartupData.fromJson(response.data ?? const {});
