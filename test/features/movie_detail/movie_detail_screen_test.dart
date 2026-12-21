@@ -2009,6 +2009,13 @@ void main() {
     );
     tester.widget<InkWell>(firstMagnetTile).onTap!();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(clipboardCall, isNull);
+    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('使用 PikPak 打开'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('magnet-action-copy')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(clipboardCall?.arguments, {'text': 'magnet:?xt=urn:btih:hash-1'});
     expect(find.text('磁力链接已复制'), findsOneWidget);
 

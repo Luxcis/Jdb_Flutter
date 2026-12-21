@@ -47,6 +47,8 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!--磁链操作面板：检查并调起 PikPak（Android 11+ 包可见性）-->
+        <package android:name="com.pikcloud.pikpak"/>
     </queries>
 
     <!--网络权限-->

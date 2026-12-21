@@ -255,7 +255,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('可复制磁链'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('使用 PikPak 打开'), findsOneWidget);
+    expect(clipboardCall, isNull);
+    await tester.tap(find.byKey(const Key('magnet-action-copy')));
+    await tester.pumpAndSettle();
     expect(clipboardCall?.arguments, {'text': 'magnet:?xt=urn:btih:copy-hash'});
 
     await tester.enterText(find.byType(TextField), ' 新关键词 ');

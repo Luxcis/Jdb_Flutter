@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jade/core/models/magnet.dart';
+import 'package:jade/core/services/pikpak_link_opener.dart';
 
-/// Displays a download entry (magnet or ed2k) and copies its complete URI
-/// when tapped.
+/// Displays a download entry (magnet or ed2k). Tapping opens a bottom action
+/// sheet with copy and "open with PikPak" actions.
 class MagnetListTile extends StatelessWidget {
-  const MagnetListTile({super.key, required this.magnet});
+  const MagnetListTile({
+    super.key,
+    required this.magnet,
+    this.pikPakLinkOpener = const MethodChannelPikPakLinkOpener(),
+  });
 
   final Magnet magnet;
+
+  /// 调起 PikPak 的实现；测试可注入 fake。
+  final PikPakLinkOpener pikPakLinkOpener;
 
   String get _linkUri {
     final url = magnet.url?.trim();
@@ -21,9 +29,41 @@ class MagnetListTile extends StatelessWidget {
   Future<void> _copyMagnet(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: _linkUri));
     if (!context.mounted) return;
+    _showMessage(context, _copiedMessage);
+  }
+
+  Future<void> _openWithPikPak(BuildContext context) async {
+    final result = await pikPakLinkOpener.open(_linkUri);
+    if (!context.mounted) return;
+    switch (result) {
+      case PikPakOpenResult.opened:
+        break;
+      case PikPakOpenResult.notInstalled:
+        _showMessage(context, '未安装 PikPak');
+      case PikPakOpenResult.failed:
+        _showMessage(context, '无法打开 PikPak');
+    }
+  }
+
+  void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(_copiedMessage)));
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showActions(BuildContext context) async {
+    final action = await showModalBottomSheet<_MagnetAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const _MagnetActionSheet(),
+    );
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case _MagnetAction.copy:
+        await _copyMagnet(context);
+      case _MagnetAction.openWithPikPak:
+        await _openWithPikPak(context);
+    }
   }
 
   @override
@@ -36,10 +76,10 @@ class MagnetListTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: magnet.isEd2k
-          ? '复制 ED2K 链接 ${magnet.title ?? magnet.hash}'
-          : '复制磁力链接 ${magnet.title ?? magnet.hash}',
+          ? 'ED2K 链接操作 ${magnet.title ?? magnet.hash}'
+          : '磁力链接操作 ${magnet.title ?? magnet.hash}',
       child: InkWell(
-        onTap: () => _copyMagnet(context),
+        onTap: () => _showActions(context),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
           child: Column(
@@ -105,6 +145,38 @@ class MagnetListTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 磁链条目底部操作面板的两项操作。
+enum _MagnetAction { copy, openWithPikPak }
+
+class _MagnetActionSheet extends StatelessWidget {
+  const _MagnetActionSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            key: const Key('magnet-action-copy'),
+            leading: const Icon(Icons.copy_outlined),
+            title: const Text('复制'),
+            onTap: () => Navigator.of(context).pop(_MagnetAction.copy),
+          ),
+          ListTile(
+            key: const Key('magnet-action-pikpak'),
+            leading: const Icon(Icons.open_in_new),
+            title: const Text('使用 PikPak 打开'),
+            onTap: () =>
+                Navigator.of(context).pop(_MagnetAction.openWithPikPak),
+          ),
+          const SizedBox(height: 8),
+        ],
       ),
     );
   }
