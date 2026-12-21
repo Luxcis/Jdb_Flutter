@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/features/advanced_search/models/advanced_search_query.dart';
 import 'package:jade/features/advanced_search/services/advanced_search_service.dart';
 
@@ -112,9 +113,7 @@ class _TagSheetState extends State<_TagSheet> {
         return;
       }
       if (_draft.length >= AdvancedSearchQuery.maxTags) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('最多选 6 个类别')));
+        AppSnackBar.show(context, const SnackBar(content: Text('最多选 6 个类别')));
         return;
       }
       _draft.add(item);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jade/core/models/magnet.dart';
 import 'package:jade/core/services/pikpak_link_opener.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 
 /// Displays a download entry (magnet or ed2k). Tapping opens a bottom action
 /// sheet with copy and "open with PikPak" actions.
@@ -46,9 +47,8 @@ class MagnetListTile extends StatelessWidget {
   }
 
   void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.hideCurrent(context);
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   Future<void> _showActions(BuildContext context) async {

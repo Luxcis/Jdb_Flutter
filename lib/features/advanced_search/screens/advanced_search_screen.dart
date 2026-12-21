@@ -8,6 +8,7 @@ import 'package:jade/features/advanced_search/screens/advanced_search_results_sc
 import 'package:jade/features/advanced_search/services/advanced_search_service.dart';
 import 'package:jade/features/advanced_search/widgets/advanced_search_form_widgets.dart';
 import 'package:jade/features/advanced_search/widgets/advanced_search_tag_sheet.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/router/routes.dart';
 
 /// 高级检索条件编辑页。
@@ -50,9 +51,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
   Future<void> _submit() async {
     final keywords = AdvancedSearchQuery.splitKeywords(_keywordController.text);
     if (keywords.length > AdvancedSearchQuery.maxKeywords) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('关键字最多 5 个')));
+      AppSnackBar.show(context, const SnackBar(content: Text('关键字最多 5 个')));
       return;
     }
     final query = _query.copyWith(keywords: keywords);

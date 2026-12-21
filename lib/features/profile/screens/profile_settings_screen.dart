@@ -8,6 +8,7 @@ import 'package:jade/core/network/cache_service.dart';
 import 'package:jade/core/network/domain_manager.dart';
 import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/core/providers/theme_provider.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/features/profile/services/app_version_service.dart';
 import 'package:jade/features/profile/services/update_check_session.dart';
@@ -86,9 +87,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     if (_versionTapCount < 5) return;
     _resetVersionTapCount();
     unawaited(settings.revealOnlinePlaybackSetting());
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('已显示在线播放设置')));
+    AppSnackBar.show(context, const SnackBar(content: Text('已显示在线播放设置')));
   }
 
   void _resetVersionTapCount() {
@@ -157,17 +156,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (!mounted) return;
       _updateCheckSession.record(result.hasUpdate);
       if (!result.hasUpdate) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已是最新版本')));
+        AppSnackBar.show(context, const SnackBar(content: Text('已是最新版本')));
         return;
       }
       await _showUpdateDialog(result);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('检查更新失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('检查更新失败，请稍后重试')));
     } finally {
       if (mounted) setState(() => _checkingUpdate = false);
     }
@@ -237,14 +232,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       await _cacheService.clearAll();
       if (!mounted) return;
       setState(() => _cacheSizeBytes = 0);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
+      AppSnackBar.show(context, const SnackBar(content: Text('缓存已清除')));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('清除失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('清除失败，请稍后重试')));
     }
   }
 
@@ -414,7 +405,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           }
           ApiClient.instance.swapBaseUrl(dm.currentUrl);
           Navigator.pop(sheetContext);
-          ScaffoldMessenger.of(context).showSnackBar(
+          AppSnackBar.show(
+            context,
             SnackBar(
               content: Text(isAuto ? '已切换到自动线路' : '已切换到 ${hostOf(url)}'),
             ),
@@ -445,7 +437,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     if (baseUrl == null || !mounted) return;
     await settingsProvider.setOnlinePlaybackBaseUrl(baseUrl);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppSnackBar.show(
+      context,
       SnackBar(content: Text(baseUrl.trim().isEmpty ? '已清除播放地址' : '播放地址已保存')),
     );
   }

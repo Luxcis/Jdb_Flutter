@@ -12,6 +12,7 @@ import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/storage/storage_keys.dart';
 import 'package:jade/core/widgets/actor_card.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/core/widgets/list_summary_tile.dart';
 import 'package:jade/core/widgets/movie_card.dart';
@@ -2496,6 +2497,59 @@ void main() {
     final removeFields = Map.fromEntries(removeFormData.fields);
     expect(removeFields['movie_id'], 'm1');
     expect(removeFields['name'], 'remove');
+  });
+
+  testWidgets('存入清单面板内添加失败提示显示在面板之上', (tester) async {
+    _mockPathProvider(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final adapter = await _setupApiClient();
+    _enqueueCompleteMovieDetail(adapter);
+    adapter.enqueue(Endpoints.listsSimple, {
+      'success': 1,
+      'data': {
+        'lists': [
+          {
+            'id': 'list-1',
+            'name': '未加入清单',
+            'movies_count': 0,
+            'views_count': 1,
+            'has_movie': false,
+          },
+        ],
+      },
+    });
+    adapter.enqueue('${Endpoints.lists}/list-1/movie_actions', {
+      'success': 0,
+      'message': 'add failed',
+    }, statusCode: 500);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: MovieDetailScreen(id: 'm1')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('movie-save-to-list-button')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _pumpUntilRequest(tester, adapter, Endpoints.listsSimple);
+    await tester.pump();
+
+    final listTile = tester.widget<CheckboxListTile>(
+      find.ancestor(
+        of: find.text('未加入清单'),
+        matching: find.byType(CheckboxListTile),
+      ),
+    );
+    listTile.onChanged!(true);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('添加失败'), findsOneWidget);
+    expect(find.byKey(AppSnackBar.overlayKey), findsOneWidget);
+    expect(find.text('未加入清单'), findsOneWidget);
   });
 
   testWidgets('磁链失败可独立重试且不重新请求主详情和相关清单', (tester) async {

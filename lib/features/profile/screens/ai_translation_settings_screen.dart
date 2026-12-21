@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings.dart';
 import 'package:jade/core/ai_translation/ai_translation_connection_tester.dart';
@@ -168,16 +169,12 @@ class _AiTranslationSettingsScreenState
       await store.save(_currentSettings);
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('已保存')));
+      AppSnackBar.show(context, const SnackBar(content: Text('已保存')));
       _popAfterWrite();
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存失败，请重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('保存失败，请重试')));
     }
   }
 

@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:jade/core/models/list_model.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/list_summary_tile.dart';
 import 'package:jade/core/widgets/paginated_list_view.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
@@ -46,9 +47,7 @@ class _CollectedListsScreenState extends State<CollectedListsScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   void _toggleSort() {

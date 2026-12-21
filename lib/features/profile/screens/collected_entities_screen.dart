@@ -10,6 +10,7 @@ import 'package:jade/core/models/maker.dart';
 import 'package:jade/core/models/paged_result.dart';
 import 'package:jade/core/models/series.dart';
 import 'package:jade/router/routes.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/core/widgets/entity_list_tile.dart';
 import 'package:jade/core/widgets/paginated_list_view.dart';
@@ -130,9 +131,7 @@ class _CollectedEntitiesScreenState extends State<CollectedEntitiesScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   Future<void> _uncollect(dynamic item) async {

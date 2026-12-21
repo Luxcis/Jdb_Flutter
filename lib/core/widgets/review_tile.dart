@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:jade/core/models/review.dart';
 import 'package:jade/core/network/api_client.dart';
 import 'package:jade/core/network/review_api.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/review/expandable_review_content.dart';
 import 'package:jade/core/widgets/review/review_tile_content.dart';
 import 'package:jade/core/widgets/star_rating.dart';
@@ -70,9 +71,7 @@ class _ReviewTileState extends State<ReviewTile> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   @override

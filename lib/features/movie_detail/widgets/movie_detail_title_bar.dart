@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:jade/core/ai_translation/ai_translation_service.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings.dart';
 import 'package:jade/core/ai_translation/ai_translation_settings_store.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/selectable_copy_search_text.dart';
 import 'package:jade/router/routes.dart';
 
@@ -129,16 +130,15 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
     });
     if (!result.isSuccess) {
       final message = result.message ?? '翻译失败，请重试';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      AppSnackBar.show(context, SnackBar(content: Text(message)));
     }
   }
 
   /// 未配置（含读取失败）时引导用户前往 AI 翻译设置页，不发起请求。
   void _showNotConfigured() {
     final router = GoRouter.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppSnackBar.show(
+      context,
       SnackBar(
         content: const Text('请先在设置中配置 AI 翻译'),
         action: SnackBarAction(

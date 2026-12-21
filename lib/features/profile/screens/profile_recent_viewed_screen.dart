@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:jade/core/widgets/pagination_controller.dart';
@@ -56,14 +57,10 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
       await _dataSource.clearRecentViewed();
       if (!mounted) return;
       _controller.reloadWith(_fetchPage);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('已清空近期浏览')));
+      AppSnackBar.show(context, const SnackBar(content: Text('已清空近期浏览')));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('清空失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('清空失败，请稍后重试')));
     }
   }
 

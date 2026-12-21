@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/features/advanced_search/models/advanced_search_query.dart';
 import 'package:jade/features/advanced_search/screens/advanced_search_results_screen.dart';
 import 'package:jade/features/advanced_search/screens/advanced_search_screen.dart';
@@ -355,7 +356,11 @@ void main() {
     }
     await tester.tap(find.text('标签6'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('最多选 6 个类别'), findsOneWidget);
+    // 提示绘制在所有面板之上的覆层中，弹层保持打开。
+    expect(find.byKey(AppSnackBar.overlayKey), findsOneWidget);
+    expect(find.byKey(const Key('advanced-search-tag-list')), findsOneWidget);
 
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 
 /// 收藏/列表类页面的公共脚手架能力：
 /// 全屏 busy 遮罩、SnackBar 提示与「失败记日志并提示后中止」的守卫操作。
@@ -40,9 +41,7 @@ mixin BusyPageState<T extends StatefulWidget> on State<T> {
   );
 
   void showPageMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   /// 执行一次写操作：busy 置位、失败记日志并提示 [failureMessage] 后中止；
