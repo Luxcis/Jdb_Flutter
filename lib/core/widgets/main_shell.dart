@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key, required this.navigationShell});
@@ -27,9 +28,7 @@ class _MainShellState extends State<MainShell> {
           return;
         }
         _lastBackPress = now;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('再按一次退出应用')));
+        AppSnackBar.show(context, const SnackBar(content: Text('再按一次退出应用')));
       },
       child: Scaffold(
         body: widget.navigationShell,

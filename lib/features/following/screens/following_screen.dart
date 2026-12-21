@@ -5,6 +5,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jade/core/models/follow_tag.dart';
 import 'package:jade/core/providers/following_tags_provider.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/confirm_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -30,14 +31,10 @@ class _FollowingScreenState extends State<FollowingScreen> {
     try {
       await provider.unfollow(tag.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('已取消关注')));
+      AppSnackBar.show(context, const SnackBar(content: Text('已取消关注')));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('操作失败，请重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('操作失败，请重试')));
     }
   }
 

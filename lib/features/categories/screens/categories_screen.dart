@@ -8,6 +8,7 @@ import 'package:jade/features/categories/services/category_service.dart';
 import 'package:jade/features/categories/services/category_tab_controller.dart';
 import 'package:jade/features/categories/widgets/category_filter_sheet.dart';
 import 'package:jade/core/providers/following_tags_provider.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/following_tags_button.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -131,28 +132,20 @@ class _CategoriesScreenState extends State<CategoriesScreen>
         try {
           await provider.unfollow(tag.id);
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('已取消关注')));
+          AppSnackBar.show(context, const SnackBar(content: Text('已取消关注')));
         } catch (_) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('操作失败，请重试')));
+          AppSnackBar.show(context, const SnackBar(content: Text('操作失败，请重试')));
         }
       } else {
         final name = _selectedTagNames(controller);
         try {
           await provider.follow(name: name, value: value);
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('已关注')));
+          AppSnackBar.show(context, const SnackBar(content: Text('已关注')));
         } catch (_) {
           if (!mounted) return;
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('操作失败，请重试')));
+          AppSnackBar.show(context, const SnackBar(content: Text('操作失败，请重试')));
         }
       }
     } finally {

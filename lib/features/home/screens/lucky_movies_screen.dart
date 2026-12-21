@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/core/widgets/empty_state.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/features/home/services/lucky_movies_service.dart';
@@ -75,9 +76,7 @@ class _LuckyMoviesScreenState extends State<LuckyMoviesScreen> {
     } catch (_) {
       if (!mounted) return;
       // 失败保留当前列表，仅提示；按钮在 finally 中恢复可用。
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('换一批失败，请重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('换一批失败，请重试')));
     } finally {
       if (mounted) setState(() => _isShuffling = false);
     }

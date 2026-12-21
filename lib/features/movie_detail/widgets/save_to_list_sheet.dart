@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:jade/core/models/list_model.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/features/movie_detail/services/movie_detail_service.dart';
 
@@ -171,9 +172,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   @override

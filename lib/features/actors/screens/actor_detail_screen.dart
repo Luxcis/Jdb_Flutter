@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jade/core/models/actor.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/core/widgets/actor_avatar_image.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/core/widgets/favorite_button.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
@@ -49,16 +50,15 @@ class _ActorDetailScreenState extends State<ActorDetailScreen> {
           stackTrace: stackTrace,
         );
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('操作失败，请重试')));
+        AppSnackBar.show(context, const SnackBar(content: Text('操作失败，请重试')));
         return;
       }
       if (!mounted) return;
       setState(() {
         _detail = detail.copyWith(hasCollected: !detail.hasCollected);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.show(
+        context,
         SnackBar(content: Text(detail.hasCollected ? '已取消收藏' : '已收藏')),
       );
     } finally {

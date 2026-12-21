@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jade/router/routes.dart';
 import 'package:jade/core/widgets/empty_state.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/core/widgets/search_entry.dart';
@@ -104,16 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() {});
     if (!succeeded) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('刷新失败，请重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('刷新失败，请重试')));
     }
   }
 
   void _showRefreshError() {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('换一组失败，请重试')));
+    AppSnackBar.show(context, const SnackBar(content: Text('换一组失败，请重试')));
   }
 
   @override

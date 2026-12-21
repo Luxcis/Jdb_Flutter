@@ -11,6 +11,7 @@ import 'package:jade/core/providers/settings_provider.dart';
 import 'package:jade/core/utils/online_play_url.dart';
 import 'package:jade/core/utils/user_facing_error.dart';
 import 'package:jade/router/routes.dart';
+import 'package:jade/core/widgets/app_snack_bar.dart';
 import 'package:jade/core/widgets/error_retry_widget.dart';
 import 'package:jade/features/movie_detail/models/movie_preview_args.dart';
 import 'package:jade/features/movie_detail/models/movie_review_sort.dart';
@@ -363,9 +364,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppSnackBar.show(context, SnackBar(content: Text(message)));
   }
 
   bool _isAuthError(DioException error) {
