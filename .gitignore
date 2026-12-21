@@ -58,6 +58,7 @@ dsh-usage/
 .dsh
 .zcode
 .codegraph
+.archify
 AGENTS.local.md
 # >>> Comet managed project state >>>
 !/.comet/
