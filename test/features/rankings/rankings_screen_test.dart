@@ -420,6 +420,17 @@ void main() {
     expect(sheetFinder, findsOneWidget);
     expect(find.text('筛选'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '全部'), findsOneWidget);
+    final typeLabels = tester
+        .widgetList<ChoiceChip>(
+          find.descendant(
+            of: find.byKey(const Key('top250-filter-list')),
+            matching: find.byType(ChoiceChip),
+          ),
+        )
+        .map((chip) => (chip.label as Text).data)
+        .take(7)
+        .toList();
+    expect(typeLabels, ['全部', '有码', '无码', '欧美', 'FC2', 'VR', 'LTX破解']);
     expect(find.text('${DateTime.now().year}'), findsOneWidget);
     expect(find.text('2008'), findsOneWidget);
     expect(
@@ -471,6 +482,42 @@ void main() {
     expect(query['type'], 'video_type');
     expect(query['type_value'], '2');
     expect(find.text('筛选'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'VR'));
+    await _pumpRankingFrame(tester);
+    query = fixture.adapter.requests
+        .where((request) => request.path == Endpoints.moviesTop)
+        .last
+        .uri
+        .queryParameters;
+    expect(query['type'], 'vr');
+    expect(query['type_value'], '4');
+    expect(find.text('筛选'), findsOneWidget);
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'VR')).selected,
+      isTrue,
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'LTX破解'));
+    await _pumpRankingFrame(tester);
+    query = fixture.adapter.requests
+        .where((request) => request.path == Endpoints.moviesTop)
+        .last
+        .uri
+        .queryParameters;
+    expect(query['type'], 'ltx');
+    expect(query['type_value'], '5');
+    expect(find.text('筛选'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'LTX破解'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'VR')).selected,
+      isFalse,
+    );
 
     final year = '${DateTime.now().year}';
     await tester.tap(find.widgetWithText(ChoiceChip, year));
