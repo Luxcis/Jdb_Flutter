@@ -176,12 +176,16 @@ class _CoverBox extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          MovieCoverImage(
-            coverUrl,
-            variant: MovieImageVariant.thumbnail,
-            semanticLabel: title,
-            fit: BoxFit.cover,
-            memCacheHeight: cacheHeight,
+          ColoredBox(
+            color: const Color(0xFFAA9084),
+            child: MovieCoverImage(
+              coverUrl,
+              variant: MovieImageVariant.thumbnail,
+              semanticLabel: title,
+              // 与参考图一致：封面按宽度适配并居中，上下留出底色，不裁切不拉伸。
+              fit: BoxFit.fitWidth,
+              memCacheHeight: cacheHeight,
+            ),
           ),
           if (rank != null)
             Positioned(top: 6, left: 6, child: RatingBadge(rank: rank!)),
@@ -248,55 +252,59 @@ class _PreviewCarouselState extends State<_PreviewCarousel> {
     final images = widget.images;
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: images.isEmpty
-          ? Image.asset(
-              'assets/images/noimage_600x404.jpg',
-              key: const Key('movie-list-preview-placeholder'),
-              width: widget.width,
-              height: widget.height,
-              fit: BoxFit.cover,
-            )
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                PageView.builder(
-                  key: const Key('movie-list-preview-pager'),
-                  controller: _controller,
-                  itemCount: images.length,
-                  onPageChanged: (value) => setState(() => _index = value),
-                  itemBuilder: (_, i) => MovieCoverImage(
-                    images[i],
-                    variant: MovieImageVariant.cover,
-                    semanticLabel: '${widget.title} 预览图 ${i + 1}',
-                    fit: BoxFit.cover,
-                    memCacheHeight: widget.cacheHeight,
-                  ),
-                ),
-                if (images.length > 1)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 6,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < images.length; i++)
-                          Container(
-                            width: 5,
-                            height: 5,
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: i == _index
-                                  ? const Color(0xFF3B82F6)
-                                  : Colors.white70,
-                            ),
-                          ),
-                      ],
+      child: ColoredBox(
+        color: const Color(0xFFF2F2F2),
+        child: images.isEmpty
+            ? Image.asset(
+                'assets/images/noimage_600x404.jpg',
+                key: const Key('movie-list-preview-placeholder'),
+                width: widget.width,
+                height: widget.height,
+                fit: BoxFit.fitHeight,
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView.builder(
+                    key: const Key('movie-list-preview-pager'),
+                    controller: _controller,
+                    itemCount: images.length,
+                    onPageChanged: (value) => setState(() => _index = value),
+                    itemBuilder: (_, i) => MovieCoverImage(
+                      images[i],
+                      variant: MovieImageVariant.cover,
+                      semanticLabel: '${widget.title} 预览图 ${i + 1}',
+                      // 与参考图一致：预览图按高度适配并居中，窄图左右留出浅灰底。
+                      fit: BoxFit.fitHeight,
+                      memCacheHeight: widget.cacheHeight,
                     ),
                   ),
-              ],
-            ),
+                  if (images.length > 1)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 6,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < images.length; i++)
+                            Container(
+                              width: 5,
+                              height: 5,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i == _index
+                                    ? const Color(0xFF3B82F6)
+                                    : Colors.white70,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+      ),
     );
   }
 }

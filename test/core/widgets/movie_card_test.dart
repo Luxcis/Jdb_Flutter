@@ -202,7 +202,7 @@ void main() {
       expect(find.byType(PageView), findsOneWidget);
     });
 
-    testWidgets('封面与预览图等比缩放：BoxFit.cover 且仅按高度解码不拉伸', (tester) async {
+    testWidgets('封面按宽度适配、预览图按高度适配，均不拉伸且只按高度解码', (tester) async {
       final movie = MovieSummary(
         id: '1',
         number: 'SSIS-001',
@@ -221,8 +221,10 @@ void main() {
           .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
           .toList();
       expect(images, hasLength(2));
+      // 第 1 张为封面（fitWidth），第 2 张为当前预览图（fitHeight）。
+      expect(images[0].fit, BoxFit.fitWidth);
+      expect(images[1].fit, BoxFit.fitHeight);
       for (final image in images) {
-        expect(image.fit, BoxFit.cover);
         expect(image.memCacheHeight, isNotNull);
         expect(image.memCacheHeight! > 0, isTrue);
         // 只指定高度：宽高同时指定会被 ResizeImage 精确拉伸。
