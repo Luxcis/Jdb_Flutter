@@ -77,6 +77,9 @@ class MovieListTile extends StatelessWidget {
                 final coverWidth = (contentWidth - gap) * 0.735 / 2.235;
                 final previewWidth = contentWidth - gap - coverWidth;
                 final height = coverWidth / 0.735;
+                // 只按高度等比解码，避免同时指定宽高触发 ResizeImage 精确拉伸。
+                final cacheHeight =
+                    (height * MediaQuery.devicePixelRatioOf(context)).round();
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -88,6 +91,7 @@ class MovieListTile extends StatelessWidget {
                         title: movie.title,
                         rank: rank,
                         playLabel: _playLabel,
+                        cacheHeight: cacheHeight,
                       ),
                     ),
                     const SizedBox(width: gap),
@@ -99,6 +103,7 @@ class MovieListTile extends StatelessWidget {
                         title: movie.title,
                         width: previewWidth,
                         height: height,
+                        cacheHeight: cacheHeight,
                       ),
                     ),
                   ],
@@ -155,12 +160,14 @@ class _CoverBox extends StatelessWidget {
     required this.title,
     required this.rank,
     required this.playLabel,
+    required this.cacheHeight,
   });
 
   final String coverUrl;
   final String title;
   final int? rank;
   final String? playLabel;
+  final int cacheHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -174,8 +181,7 @@ class _CoverBox extends StatelessWidget {
             variant: MovieImageVariant.thumbnail,
             semanticLabel: title,
             fit: BoxFit.cover,
-            memCacheWidth: 360,
-            memCacheHeight: 490,
+            memCacheHeight: cacheHeight,
           ),
           if (rank != null)
             Positioned(top: 6, left: 6, child: RatingBadge(rank: rank!)),
@@ -214,12 +220,14 @@ class _PreviewCarousel extends StatefulWidget {
     required this.title,
     required this.width,
     required this.height,
+    required this.cacheHeight,
   });
 
   final List<String> images;
   final String title;
   final double width;
   final double height;
+  final int cacheHeight;
 
   @override
   State<_PreviewCarousel> createState() => _PreviewCarouselState();
@@ -261,8 +269,7 @@ class _PreviewCarouselState extends State<_PreviewCarousel> {
                     variant: MovieImageVariant.cover,
                     semanticLabel: '${widget.title} 预览图 ${i + 1}',
                     fit: BoxFit.cover,
-                    memCacheWidth: 600,
-                    memCacheHeight: 420,
+                    memCacheHeight: widget.cacheHeight,
                   ),
                 ),
                 if (images.length > 1)

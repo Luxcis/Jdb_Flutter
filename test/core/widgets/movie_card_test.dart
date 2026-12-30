@@ -202,6 +202,34 @@ void main() {
       expect(find.byType(PageView), findsOneWidget);
     });
 
+    testWidgets('封面与预览图等比缩放：BoxFit.cover 且仅按高度解码不拉伸', (tester) async {
+      final movie = MovieSummary(
+        id: '1',
+        number: 'SSIS-001',
+        title: '测试影片',
+        coverUrl: 'covers/test.jpg',
+        previewImages: const ['shots/a.jpg', 'shots/b.jpg'],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: MovieListTile(movie: movie)),
+        ),
+      );
+      await tester.pump();
+
+      final images = tester
+          .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+          .toList();
+      expect(images, hasLength(2));
+      for (final image in images) {
+        expect(image.fit, BoxFit.cover);
+        expect(image.memCacheHeight, isNotNull);
+        expect(image.memCacheHeight! > 0, isTrue);
+        // 只指定高度：宽高同时指定会被 ResizeImage 精确拉伸。
+        expect(image.memCacheWidth, isNull);
+      }
+    });
+
     testWidgets('无预览图时渲染占位图且不显示圆点', (tester) async {
       final movie = MovieSummary(
         id: '1',
