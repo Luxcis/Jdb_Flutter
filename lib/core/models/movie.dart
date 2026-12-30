@@ -17,6 +17,12 @@ class MovieSummary {
     this.duration,
     this.score,
     this.ranking,
+    this.previewImages = const [],
+    this.canPlay = false,
+    this.playSubtitle = 0,
+    this.hasCnsub = false,
+    this.magnetsCount = 0,
+    this.crackMagnetModelName,
   });
   final String id;
   final String number;
@@ -29,6 +35,25 @@ class MovieSummary {
 
   /// 服务端返回的榜单名次。仅榜单类响应携带；过滤（如「未标看过」）后可跳号。
   final int? ranking;
+
+  /// 预览图 URL 列表（`preview_images` 条目优先 `large_url`，缺失回退 `thumb_url`）。
+  final List<String> previewImages;
+
+  /// 是否可在线播放（`can_play`）。
+  final bool canPlay;
+
+  /// 播放字幕：非 0 表示播放时带中文字幕（`play_subtitle`）。
+  final int playSubtitle;
+
+  /// 是否有中文字幕（`has_cnsub`）。
+  final bool hasCnsub;
+
+  /// 当前总磁链数（`magnets_count`）。
+  final int magnetsCount;
+
+  /// 破解磁链模型名称（`crack_magnet_model.name`，如 `LTX`）。
+  final String? crackMagnetModelName;
+
   factory MovieSummary.fromJson(Map<String, dynamic> json) =>
       _$MovieSummaryFromJson(json);
   Map<String, dynamic> toJson() => _$MovieSummaryToJson(this);

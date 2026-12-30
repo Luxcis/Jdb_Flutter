@@ -6,7 +6,7 @@ import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/widgets/cached_image.dart';
 import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/core/widgets/movie_list_tile.dart';
-import 'package:jade/core/widgets/movie_screenshot_image.dart';
+import 'package:jade/core/widgets/rating_badge.dart';
 import 'package:jade/core/widgets/star_rating.dart';
 
 void main() {
@@ -176,43 +176,33 @@ void main() {
       );
       await tester.pump();
       expect(find.text('测试影片标题'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Text && w.data!.contains('SSIS-001'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Text && w.data!.contains('2024-01-01'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('SSIS-001 / 2024-01-01'), findsOneWidget);
+      expect(find.byType(RatingBadge), findsOneWidget);
     });
 
-    testWidgets('screenshots 参数渲染横向截图', (tester) async {
+    testWidgets('有预览图时渲染 PageView 轮播与圆点，无占位图', (tester) async {
       final movie = MovieSummary(
         id: '1',
         number: 'SSIS-001',
         title: '测试影片',
         coverUrl: 'covers/test.jpg',
+        previewImages: const ['shots/a.jpg', 'shots/b.jpg'],
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: MovieListTile(
-              movie: movie,
-              screenshots: ['shot1.jpg', 'shot2.jpg'],
-            ),
-          ),
+          home: Scaffold(body: MovieListTile(movie: movie)),
         ),
       );
       await tester.pump();
-      expect(find.byType(CachedImage), findsNWidgets(3));
-      expect(find.byType(MovieScreenshotImage), findsNWidgets(2));
+      expect(find.byKey(const Key('movie-list-preview-pager')), findsOneWidget);
+      expect(
+        find.byKey(const Key('movie-list-preview-placeholder')),
+        findsNothing,
+      );
+      expect(find.byType(PageView), findsOneWidget);
     });
 
-    testWidgets('无 screenshots 时不渲染截图区域', (tester) async {
+    testWidgets('无预览图时渲染占位图且不显示圆点', (tester) async {
       final movie = MovieSummary(
         id: '1',
         number: 'SSIS-001',
@@ -225,7 +215,11 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(CachedImage), findsOneWidget);
+      expect(
+        find.byKey(const Key('movie-list-preview-placeholder')),
+        findsOneWidget,
+      );
+      expect(find.byType(PageView), findsNothing);
     });
 
     testWidgets('封面优先使用小封面 thumb_url', (tester) async {
@@ -244,7 +238,7 @@ void main() {
       );
 
       final image = tester.widget<CachedNetworkImage>(
-        find.byType(CachedNetworkImage),
+        find.byType(CachedNetworkImage).first,
       );
       expect(image.imageUrl, endsWith('thumbs/thumb.jpg'));
     });
@@ -266,10 +260,164 @@ void main() {
         );
 
         final image = tester.widget<CachedNetworkImage>(
-          find.byType(CachedNetworkImage),
+          find.byType(CachedNetworkImage).first,
         );
         expect(image.imageUrl, endsWith('covers/cover.jpg'));
       }
+    });
+
+    testWidgets('可播放标签：中字可播放/可播放/不可播放不显示', (tester) async {
+      Future<void> pump({required bool canPlay, required int subtitle}) async {
+        final movie = MovieSummary(
+          id: '1',
+          number: 'SSIS-001',
+          title: '测试影片',
+          coverUrl: 'covers/test.jpg',
+          canPlay: canPlay,
+          playSubtitle: subtitle,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: MovieListTile(movie: movie)),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await pump(canPlay: true, subtitle: 1);
+      expect(find.text('中字可播放'), findsOneWidget);
+
+      await pump(canPlay: true, subtitle: 0);
+      expect(find.text('可播放'), findsOneWidget);
+      expect(find.text('中字可播放'), findsNothing);
+
+      await pump(canPlay: false, subtitle: 1);
+      expect(find.byKey(const Key('movie-list-play-label')), findsNothing);
+    });
+
+    testWidgets('元信息状态标签按磁链/字幕/破解模型组合展示', (tester) async {
+      Future<void> pump(MovieSummary movie) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: MovieListTile(movie: movie)),
+          ),
+        );
+        await tester.pump();
+      }
+
+      const base = MovieSummary(
+        id: '1',
+        number: 'SSIS-001',
+        title: '测试影片',
+        coverUrl: 'covers/test.jpg',
+      );
+
+      await pump(
+        MovieSummary(
+          id: base.id,
+          number: base.number,
+          title: base.title,
+          coverUrl: base.coverUrl,
+          releaseDate: '2024-01-01',
+          magnetsCount: 2,
+          hasCnsub: true,
+        ),
+      );
+      expect(find.text('SSIS-001 / 2024-01-01 / 含中字磁链'), findsOneWidget);
+
+      await pump(
+        MovieSummary(
+          id: base.id,
+          number: base.number,
+          title: base.title,
+          coverUrl: base.coverUrl,
+          magnetsCount: 2,
+          hasCnsub: true,
+          crackMagnetModelName: 'LTX',
+        ),
+      );
+      expect(find.text('SSIS-001 / 含LTX磁链 字幕'), findsOneWidget);
+
+      await pump(
+        MovieSummary(
+          id: base.id,
+          number: base.number,
+          title: base.title,
+          coverUrl: base.coverUrl,
+          magnetsCount: 2,
+        ),
+      );
+      expect(find.text('SSIS-001 / 含磁链'), findsOneWidget);
+
+      await pump(
+        MovieSummary(
+          id: base.id,
+          number: base.number,
+          title: base.title,
+          coverUrl: base.coverUrl,
+          hasCnsub: true,
+        ),
+      );
+      expect(find.text('SSIS-001 / 字幕'), findsOneWidget);
+
+      await pump(base);
+      expect(find.text('SSIS-001'), findsOneWidget);
+    });
+
+    testWidgets('预览图左右滑动切换且不触发点击跳转', (tester) async {
+      var tapped = 0;
+      final movie = MovieSummary(
+        id: '1',
+        number: 'SSIS-001',
+        title: '测试影片',
+        coverUrl: 'covers/test.jpg',
+        previewImages: const ['shots/a.jpg', 'shots/b.jpg'],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MovieListTile(movie: movie, onTap: () => tapped++),
+          ),
+        ),
+      );
+      await tester.pump();
+      final pager = find.byKey(const Key('movie-list-preview-pager'));
+      await tester.fling(pager, const Offset(-200, 0), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tapped, 0);
+      final pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.controller!.page, closeTo(1, 0.01));
+    });
+
+    testWidgets('320dp 窄屏无 overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final movie = MovieSummary(
+        id: '1',
+        number: 'SSIS-001',
+        title: '一个很长的影片标题用来测试在两行内截断不会撑破卡片布局的宽度',
+        coverUrl: 'covers/test.jpg',
+        releaseDate: '2024-01-01',
+        previewImages: const ['shots/a.jpg', 'shots/b.jpg', 'shots/c.jpg'],
+        canPlay: true,
+        playSubtitle: 1,
+        magnetsCount: 3,
+        hasCnsub: true,
+        crackMagnetModelName: 'LTX',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [MovieListTile(movie: movie, rank: 101)]),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
   });
 }

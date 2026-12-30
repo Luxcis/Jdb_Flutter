@@ -16,6 +16,16 @@ MovieSummary _$MovieSummaryFromJson(Map<String, dynamic> json) => MovieSummary(
   duration: (json['duration'] as num?)?.toInt(),
   score: (json['score'] as num?)?.toDouble(),
   ranking: (json['ranking'] as num?)?.toInt(),
+  previewImages:
+      (json['preview_images'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  canPlay: json['can_play'] as bool? ?? false,
+  playSubtitle: (json['play_subtitle'] as num?)?.toInt() ?? 0,
+  hasCnsub: json['has_cnsub'] as bool? ?? false,
+  magnetsCount: (json['magnets_count'] as num?)?.toInt() ?? 0,
+  crackMagnetModelName: json['crack_magnet_model_name'] as String?,
 );
 
 Map<String, dynamic> _$MovieSummaryToJson(MovieSummary instance) =>
@@ -29,6 +39,12 @@ Map<String, dynamic> _$MovieSummaryToJson(MovieSummary instance) =>
       'duration': instance.duration,
       'score': instance.score,
       'ranking': instance.ranking,
+      'preview_images': instance.previewImages,
+      'can_play': instance.canPlay,
+      'play_subtitle': instance.playSubtitle,
+      'has_cnsub': instance.hasCnsub,
+      'magnets_count': instance.magnetsCount,
+      'crack_magnet_model_name': instance.crackMagnetModelName,
     };
 
 MovieDetail _$MovieDetailFromJson(Map<String, dynamic> json) => MovieDetail(
