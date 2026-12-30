@@ -1,6 +1,6 @@
 # Capability: top250-list（Top250 排行榜列表）
 
-本能力描述 Top250 排行榜 Tab 的列表项呈现：名次徽章（含三位数名次）、封面图来源选择与兜底，以及列表交互（名次来源、点击跳转、筛选与分页）；登录状态由统一鉴权（auth-login-guard）负责，Tab 自身不显示登录引导。文案中文硬编码，Material 3，遵循项目 RULES。
+本能力描述 Top250 排行榜 Tab 的列表项呈现：名次徽章（含三位数名次）、封面图来源选择与兜底、筛选底部弹窗（类型/年份/起始排名/未标看过），以及列表交互（名次来源、点击跳转、筛选与分页）；登录状态由统一鉴权（auth-login-guard）负责，Tab 自身不显示登录引导。文案中文硬编码，Material 3，遵循项目 RULES。
 
 ## 名次徽章
 
@@ -17,7 +17,7 @@ When 列表项渲染名次徽章
 Then 徽章宽度可大于 22，名次数字以单行完整显示
 And 无溢出错误、无文字裁剪
 
-验收：A9
+验收：A4
 
 ### Scenario: 一两位名次徽章与配色语义保持
 
@@ -26,7 +26,7 @@ When 渲染名次徽章
 Then 徽章尺寸不小于 22×22
 And 前三名金银铜配色、前景对比度与「第 N 名」读屏语义与改动前一致
 
-验收：A9
+验收：A4
 
 ## 封面图来源
 
@@ -41,7 +41,7 @@ Given 影片数据携带非空 `thumb_url`
 When Top250 列表项渲染封面
 Then 封面使用 `thumb_url` 小封面
 
-验收：A9
+验收：A4
 
 ### Scenario: 小封面缺失时回退大封面
 
@@ -50,7 +50,50 @@ When Top250 列表项渲染封面
 Then 封面改用大封面 `cover_url`
 And 加载失败时兜底图仍为 `noimage_147x200.jpg`
 
-验收：A9
+验收：A4
+
+## 筛选弹窗
+
+- 入口：排行榜页 AppBar 的筛选图标按钮（仅选中 Top250 Tab 时显示），点击从底部弹出固定高度为屏幕高度 2/3 的 `Top250FilterSheet`。
+- 类型筛选项按以下顺序展示为 `CompactChoiceChip`：
+  1. 全部（`type=all`，`type_value` 为空）；
+  2. 有码（`type=video_type`，`type_value=0`）；
+  3. 无码（`type=video_type`，`type_value=1`）；
+  4. 欧美（`type=video_type`，`type_value=2`）；
+  5. FC2（`type=video_type`，`type_value=3`）；
+  6. VR（`type=vr`，`type_value=4`）；
+  7. LTX破解（`type=ltx`，`type_value=5`）。
+- 年份筛选项：当前年份倒序至 2008；选择后 `type=year`，`type_value=年份`。
+- 起始排名：1 / 51 / 101 / 151 / 201，对应 `start_rank`。
+- 「未标『看过』」开关对应 `ignore_watched`。
+- 任一筛选项变化立即触发 Top250 列表刷新，弹窗保持打开；选中态按当前筛选值展示（比较 `type` 与 `type_value`；既有四类类型选项的 `type` 仍为 `video_type`，VR 为 `vr`，LTX破解 为 `ltx`）。
+
+### Scenario: 类型筛选项包含 VR 与 LTX破解
+
+Given 用户打开 Top250 筛选弹窗
+When 查看类型筛选项
+Then 依次显示「全部」「有码」「无码」「欧美」「FC2」「VR」「LTX破解」
+And 「VR」「LTX破解」位于「FC2」之后
+
+验收：A1
+
+### Scenario: 选择 VR 发起 type=vr 请求
+
+Given Top250 筛选弹窗已打开
+When 点击「VR」
+Then 以 `type=vr`、`type_value=4` 重新请求 Top250 列表
+And 弹窗保持打开且「VR」为选中态
+
+验收：A2
+
+### Scenario: 选择 LTX破解 发起 type=ltx 请求
+
+Given Top250 筛选弹窗已打开
+When 点击「LTX破解」
+Then 以 `type=ltx`、`type_value=5` 重新请求 Top250 列表
+And 弹窗保持打开且「LTX破解」为选中态
+
+验收：A3
 
 ## 列表既有行为
 
@@ -76,14 +119,14 @@ Given 用户已登录并进入 Top250 列表
 When 点击列表项、切换筛选或滚动触底
 Then 跳转、筛选刷新、触底追加、下拉刷新与自动加载行为与改动前一致
 
-验收：A9
+验收：A4
 
 ## 回归保障
 
 ### Scenario: 静态分析与相关测试通过
 
-Given 完成 Top250 登录引导移除
+Given 完成 Top250 筛选弹窗类型选项的更新
 When 运行 `flutter analyze --no-pub` 与相关测试
-Then analyze 零告警，`rating_badge_test.dart`、`movie_card_test.dart`、`rankings_screen_test.dart` 通过
+Then analyze 零告警，`rankings_screen_test.dart` 中 Top250 筛选与列表相关用例通过
 
-验收：A8
+验收：A4
