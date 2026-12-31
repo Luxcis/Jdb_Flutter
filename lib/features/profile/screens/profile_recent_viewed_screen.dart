@@ -48,8 +48,8 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
   Future<void> _confirmAndClear() async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: '清空近期浏览？',
-      content: '将删除全部浏览记录，此操作不可恢复。',
+      title: '清空浏览记录？',
+      content: '此操作不可恢复。',
       confirmLabel: '清空',
     );
     if (!confirmed || !mounted) return;
@@ -57,10 +57,10 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
       await _dataSource.clearRecentViewed();
       if (!mounted) return;
       _controller.reloadWith(_fetchPage);
-      AppSnackBar.show(context, const SnackBar(content: Text('已清空近期浏览')));
+      AppSnackBar.show(context, const SnackBar(content: Text('已清空浏览记录')));
     } catch (_) {
       if (!mounted) return;
-      AppSnackBar.show(context, const SnackBar(content: Text('清空失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('清空失败，请重试')));
     }
   }
 
@@ -71,7 +71,7 @@ class _ProfileRecentViewedScreenState extends State<ProfileRecentViewedScreen> {
         title: const Text('近期浏览'),
         actions: [
           IconButton(
-            tooltip: '清空近期浏览',
+            tooltip: '清空浏览记录',
             onPressed: _confirmAndClear,
             icon: const Icon(Icons.delete_outline),
           ),

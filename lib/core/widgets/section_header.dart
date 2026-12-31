@@ -6,13 +6,11 @@ class SectionHeader extends StatelessWidget {
     required this.title,
     this.trailing,
     this.onTrailing,
-    this.bold = false,
   });
 
   final String title;
   final String? trailing;
   final VoidCallback? onTrailing;
-  final bool bold;
 
   Widget get sliver => SliverToBoxAdapter(child: this);
 
@@ -24,24 +22,27 @@ class SectionHeader extends StatelessWidget {
       children: [
         Text(
           trailing ?? '',
-          style: theme.textTheme.titleMedium?.copyWith(
+          style: theme.textTheme.labelLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
           ),
         ),
-        Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+        Icon(
+          Icons.chevron_right,
+          size: 18,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -50,7 +51,7 @@ class SectionHeader extends StatelessWidget {
               onTap: onTrailing,
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: trailingContent,
               ),
             ),

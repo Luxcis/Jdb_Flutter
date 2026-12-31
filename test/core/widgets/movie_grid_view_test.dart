@@ -50,7 +50,7 @@ void main() {
     expect(find.text('详情 movie-42'), findsOneWidget);
   });
 
-  testWidgets('空数据首次加载时显示居中进度环', (tester) async {
+  testWidgets('空数据首次加载时显示网格骨架占位', (tester) async {
     final pending = Completer<PagedResult<MovieSummary>>();
     final controller = PaginationController<MovieSummary>(
       fetch: (_) => pending.future,
@@ -67,7 +67,8 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('movie-grid-initial-loading')), findsOneWidget);
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byType(MovieCard), findsNothing);
   });
 
   testWidgets('已有数据加载下一页时保留影片并显示底部进度环', (tester) async {

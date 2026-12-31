@@ -138,7 +138,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
         children: [
           Text(
             detail.title,
-            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Row(
@@ -157,9 +157,21 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                 const SizedBox(width: 12),
               ],
               if (detail.category != null && detail.category!.isNotEmpty) ...[
-                Text(
-                  detail.category!,
-                  style: textTheme.labelMedium?.copyWith(color: scheme.error),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    detail.category!,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
               ],

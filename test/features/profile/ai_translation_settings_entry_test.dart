@@ -45,7 +45,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('A1/A3 入口位于 GitHub 代理与当前版本之间，进入二级页保存后状态变已配置', (tester) async {
+  testWidgets('A1/A3 入口位于 GitHub 代理与版本之间，进入二级页保存后状态变已配置', (tester) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -94,7 +94,7 @@ void main() {
     expect(find.text('未配置'), findsOneWidget);
     final githubY = tester.getTopLeft(find.text('GitHub 代理')).dy;
     final aiY = tester.getTopLeft(find.text('AI 翻译')).dy;
-    final versionY = tester.getTopLeft(find.text('当前版本')).dy;
+    final versionY = tester.getTopLeft(find.text('版本')).dy;
     expect(githubY, lessThan(aiY));
     expect(aiY, lessThan(versionY));
 

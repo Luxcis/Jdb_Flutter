@@ -1361,7 +1361,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('测试影片'), findsOneWidget);
-    expect(find.text('番号:'), findsOneWidget);
+    expect(find.text('番号'), findsOneWidget);
     expect(find.text('SSIS-001'), findsOneWidget);
     final innerScrollable = find
         .descendant(
@@ -1405,7 +1405,7 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('预告片 / 剧照'),
+      find.text('预告片与剧照'),
       300,
       scrollable: innerScrollable,
     );
@@ -1454,7 +1454,7 @@ void main() {
       scrollable: innerScrollable,
     );
 
-    expect(find.text('预告片 / 剧照'), findsOneWidget);
+    expect(find.text('预告片与剧照'), findsOneWidget);
     expect(preview, findsOneWidget);
     expect(find.byType(MovieStillThumbnail), findsNothing);
   });
@@ -1590,7 +1590,7 @@ void main() {
 
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await _pumpUntilText(tester, target.value);
-      final label = find.text('${target.label}:');
+      final label = find.text(target.label);
       final value = find.text(target.value);
       expect(label, findsOneWidget);
       expect(value, findsOneWidget);
@@ -1603,7 +1603,10 @@ void main() {
         findsOneWidget,
       );
       final colorScheme = Theme.of(tester.element(value)).colorScheme;
-      expect(tester.widget<Text>(label).style?.color, colorScheme.onSurface);
+      expect(
+        tester.widget<Text>(label).style?.color,
+        colorScheme.onSurfaceVariant,
+      );
       final valueStyle = tester.widget<Text>(value).style;
       expect(valueStyle?.color, colorScheme.onSurface);
       expect(valueStyle?.decoration, TextDecoration.underline);
@@ -1635,7 +1638,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(router.state.uri.path, '/movie/m1');
-      expect(find.text('${target.label}:'), findsOneWidget);
+      expect(find.text(target.label), findsOneWidget);
       expect(find.text(target.value), findsOneWidget);
     });
   }
@@ -1747,7 +1750,7 @@ void main() {
       (label: '发行商', value: '测试发行商'),
       (label: '系列', value: '测试系列'),
     ]) {
-      final label = find.text('${item.label}:');
+      final label = find.text(item.label);
       final value = find.text(item.value);
       expect(label, findsOneWidget);
       expect(value, findsOneWidget);
@@ -1855,11 +1858,11 @@ void main() {
       greaterThan(tester.getTopLeft(find.byType(MovieCoverImage)).dy),
     );
 
-    expect(find.text('番号:'), findsOneWidget);
+    expect(find.text('番号'), findsOneWidget);
     expect(find.text('SSIS-001'), findsOneWidget);
     expect(find.text('4.33'), findsOneWidget);
     expect(find.text('4.3'), findsNothing);
-    expect(find.text('类别:'), findsOneWidget);
+    expect(find.text('类别'), findsOneWidget);
     expect(find.byType(StarRating), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -1941,7 +1944,7 @@ void main() {
       300,
       scrollable: innerScrollable,
     );
-    expect(find.text('预告片 / 剧照'), findsOneWidget);
+    expect(find.text('预告片与剧照'), findsOneWidget);
     expect(find.text('全部 2 ›'), findsNothing);
     expect(find.byType(MovieStillThumbnail), findsNWidgets(2));
 
@@ -1977,7 +1980,7 @@ void main() {
     expect(find.text('测试磁链.torrent'), findsOneWidget);
     expect(find.text('高清'), findsOneWidget);
     expect(find.text('ED2K'), findsOneWidget);
-    expect(find.text('1 个文件 / 9.68 GB'), findsOneWidget);
+    expect(find.text('1 个文件，9.68 GB'), findsOneWidget);
     expect(find.text('2026-07-22'), findsOneWidget);
     expect(find.byIcon(Icons.file_download_outlined), findsNWidgets(2));
     expect(
@@ -2083,7 +2086,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('测试相关清单'), findsOneWidget);
-    expect(find.text('12 部影片，被查看 34 次'), findsOneWidget);
+    expect(find.text('12 部影片，浏览 34 次'), findsOneWidget);
     expect(find.byType(ListSummaryTile), findsNWidgets(2));
     expect(find.byIcon(Icons.chevron_right), findsNWidgets(2));
     expect(
@@ -2692,7 +2695,7 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('预告片 / 剧照'),
+      find.text('预告片与剧照'),
       300,
       scrollable: innerScrollable,
     );
@@ -2839,9 +2842,7 @@ void main() {
     final scoreRowIndex = infoColumn.children.indexWhere(
       (child) =>
           child is Row &&
-          child.children.any(
-            (widget) => widget is Text && widget.data == '评分: ',
-          ),
+          child.children.any((widget) => widget is Text && widget.data == '评分'),
     );
     final firstTileIndex = infoColumn.children.indexWhere(
       (child) => child is TopRankingTile,
@@ -2971,11 +2972,11 @@ void main() {
         .first;
     await _scrollUntilFound(
       tester,
-      target: find.text('评分: '),
+      target: find.text('评分'),
       scrollable: innerScrollable,
     );
 
-    expect(find.text('评分: '), findsOneWidget);
+    expect(find.text('评分'), findsOneWidget);
     expect(find.byType(TopRankingTile), findsNothing);
   });
 

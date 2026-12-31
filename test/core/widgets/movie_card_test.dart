@@ -176,7 +176,8 @@ void main() {
       );
       await tester.pump();
       expect(find.text('测试影片标题'), findsOneWidget);
-      expect(find.text('SSIS-001 / 2024-01-01'), findsOneWidget);
+      expect(find.text('SSIS-001'), findsOneWidget);
+      expect(find.text('2024-01-01'), findsOneWidget);
       expect(find.byType(RatingBadge), findsOneWidget);
     });
 
@@ -353,7 +354,9 @@ void main() {
           hasCnsub: true,
         ),
       );
-      expect(find.text('SSIS-001 / 2024-01-01 / 含中字磁链'), findsOneWidget);
+      expect(find.text('SSIS-001'), findsOneWidget);
+      expect(find.text('2024-01-01'), findsOneWidget);
+      expect(find.text('含中字磁链'), findsOneWidget);
 
       await pump(
         MovieSummary(
@@ -366,7 +369,7 @@ void main() {
           crackMagnetModelName: 'LTX',
         ),
       );
-      expect(find.text('SSIS-001 / 含LTX磁链 字幕'), findsOneWidget);
+      expect(find.text('含LTX磁链 字幕'), findsOneWidget);
 
       await pump(
         MovieSummary(
@@ -377,7 +380,7 @@ void main() {
           magnetsCount: 2,
         ),
       );
-      expect(find.text('SSIS-001 / 含磁链'), findsOneWidget);
+      expect(find.text('含磁链'), findsOneWidget);
 
       await pump(
         MovieSummary(
@@ -388,7 +391,7 @@ void main() {
           hasCnsub: true,
         ),
       );
-      expect(find.text('SSIS-001 / 字幕'), findsOneWidget);
+      expect(find.text('字幕'), findsOneWidget);
 
       await pump(base);
       expect(find.text('SSIS-001'), findsOneWidget);

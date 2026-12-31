@@ -161,7 +161,7 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
     final theme = Theme.of(context);
     final style = (theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22))
         .copyWith(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: theme.colorScheme.onSurface,
         );
     final showingTranslation = _showTranslation && _translatedTitle != null;

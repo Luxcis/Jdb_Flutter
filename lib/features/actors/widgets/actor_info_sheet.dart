@@ -108,23 +108,15 @@ class _ActorInfoSheet extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
         const SizedBox(width: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: colors.secondaryContainer,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            '${actor.movieCount} 部影片',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: colors.onSecondaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
+        Text(
+          '${actor.movieCount} 部影片',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colors.onSurfaceVariant,
           ),
         ),
       ],

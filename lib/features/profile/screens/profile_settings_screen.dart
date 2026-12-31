@@ -153,7 +153,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     // 版本仍在读取或读取失败时无法可靠判断是否有更新，直接提示重试，
     // 避免拿占位版本比较得出「有新版本」的错误结论。
     if (_appVersion == '…' || _appVersion == '未知') {
-      AppSnackBar.show(context, const SnackBar(content: Text('检查更新失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('检查更新失败，请重试')));
       return;
     }
     setState(() => _checkingUpdate = true);
@@ -236,7 +236,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final confirmed = await ConfirmDialog.show(
       context,
       title: '清除图片缓存？',
-      content: '将删除已下载的图片封面与剧照。',
+      content: '将删除已下载的封面与剧照。',
       confirmLabel: '清除',
     );
     if (!confirmed || !mounted) return;
@@ -247,7 +247,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       AppSnackBar.show(context, const SnackBar(content: Text('缓存已清除')));
     } catch (_) {
       if (!mounted) return;
-      AppSnackBar.show(context, const SnackBar(content: Text('清除失败，请稍后重试')));
+      AppSnackBar.show(context, const SnackBar(content: Text('清除失败，请重试')));
     }
   }
 
@@ -282,7 +282,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       SwitchListTile(
         secondary: const Icon(Icons.blur_on_outlined),
         title: const Text('影片图片模糊'),
-        subtitle: const Text('模糊影片封面与剧照'),
         value: blurMovieImages,
         onChanged: context.read<SettingsProvider>().setBlurMovieImages,
       ),
@@ -297,7 +296,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         leading: const Icon(Icons.cleaning_services_outlined),
         title: const Text('清除缓存'),
         subtitle: Text(
-          _cacheSizeBytes == null ? '计算中…' : formatCacheSize(_cacheSizeBytes!),
+          _cacheSizeBytes == null ? '计算中' : formatCacheSize(_cacheSizeBytes!),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: _confirmAndClearCache,
@@ -335,7 +334,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ),
       ListTile(
         leading: const Icon(Icons.info_outline),
-        title: const Text('当前版本'),
+        title: const Text('版本'),
         subtitle: Text(_appVersion),
         trailing: updateCheckButton,
         onTap: _onVersionTap,
@@ -372,15 +371,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final theme = context.read<ThemeProvider>();
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                '外观模式',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('外观模式'),
               ),
             ),
             for (final mode in ThemeMode.values)
@@ -405,6 +405,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final dm = context.read<DomainManager>();
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (sheetContext) => LinePickerSheet(
         domainManager: dm,
         onSelected: (String? url) {
@@ -433,6 +434,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final settingsProvider = context.read<SettingsProvider>();
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (sheetContext) =>
           GithubProxyPickerSheet(settingsProvider: settingsProvider),
     );

@@ -10,12 +10,10 @@ class MovieGridView extends StatefulWidget {
   const MovieGridView({
     super.key,
     required this.controller,
-    this.showShuffle = false,
     this.crossAxisCount = 3,
     this.scrollToTopOnReload = false,
   });
   final PaginationController<MovieSummary> controller;
-  final bool showShuffle;
   final int crossAxisCount;
 
   /// 条件变化触发 reload（reloadEpoch 变化）时自动滚回顶部。
@@ -63,9 +61,9 @@ class _MovieGridViewState extends State<MovieGridView> {
               onRetry: widget.controller.refresh,
             );
           case PaginationPhase.initialLoading:
-            return const Center(
-              key: Key('movie-grid-initial-loading'),
-              child: CircularProgressIndicator(),
+            return _GridSkeleton(
+              key: const Key('movie-grid-initial-loading'),
+              crossAxisCount: widget.crossAxisCount,
             );
           case PaginationPhase.empty:
             return const EmptyState();
@@ -109,11 +107,13 @@ class _MovieGridViewState extends State<MovieGridView> {
                     ),
                     if (showLoadMoreRetry)
                       SliverToBoxAdapter(
-                        child: TextButton.icon(
-                          key: const Key('movie-grid-load-more-retry'),
-                          onPressed: widget.controller.fetchMore,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('加载失败，点击重试'),
+                        child: Center(
+                          child: TextButton.icon(
+                            key: const Key('movie-grid-load-more-retry'),
+                            onPressed: widget.controller.fetchMore,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('重试'),
+                          ),
                         ),
                       ),
                     if (showLoadingMore)
@@ -140,6 +140,35 @@ class _MovieGridViewState extends State<MovieGridView> {
           ),
         );
       },
+    );
+  }
+}
+
+/// 首屏加载占位：与正式网格同列数、同间距的静态骨架卡片。
+class _GridSkeleton extends StatelessWidget {
+  const _GridSkeleton({super.key, required this.crossAxisCount});
+
+  final int crossAxisCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(8),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.56,
+      ),
+      itemCount: crossAxisCount * 2,
+      itemBuilder: (_, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
     );
   }
 }

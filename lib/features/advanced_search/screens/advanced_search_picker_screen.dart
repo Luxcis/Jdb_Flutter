@@ -45,7 +45,7 @@ class AdvancedSearchPickerScreen extends StatefulWidget {
 
 class _AdvancedSearchPickerScreenState
     extends State<AdvancedSearchPickerScreen> {
-  static const _initialHint = '输入名称后点“搜索”';
+  static const _initialHint = '输入名称后搜索';
 
   final _controller = TextEditingController();
   late final AdvancedSearchDataSource _dataSource =
@@ -102,11 +102,19 @@ class _AdvancedSearchPickerScreenState
         cancelToken: token,
       );
       if (!mounted || token.isCancelled) return;
-      setState(() {
-        _items = items;
-        _loading = false;
-        _message = items.isEmpty ? '未找到相关结果' : null;
-      });
+      if (items.isEmpty) {
+        setState(() {
+          _items = items;
+          _loading = false;
+          _message = '未找到结果';
+        });
+      } else {
+        setState(() {
+          _items = items;
+          _loading = false;
+          _message = null;
+        });
+      }
     } catch (error) {
       if (!mounted ||
           token.isCancelled ||
@@ -165,7 +173,7 @@ class _AdvancedSearchPickerScreenState
     final otherName = item.otherName?.trim();
     final count = '${item.videosCount} 部';
     if (otherName == null || otherName.isEmpty) return count;
-    return '$otherName · $count';
+    return '$otherName，$count';
   }
 
   @override

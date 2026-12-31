@@ -24,6 +24,7 @@ class MovieCard extends StatelessWidget {
       label: movie.title,
       child: InkWell(
         onTap: () => context.push('/movie/${movie.id}'),
+        borderRadius: BorderRadius.circular(12),
         child: Card(
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -42,7 +43,7 @@ class MovieCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

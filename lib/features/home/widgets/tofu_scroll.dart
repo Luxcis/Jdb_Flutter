@@ -6,67 +6,29 @@ class TofuItem {
     required this.label,
     required this.icon,
     required this.route,
-    required this.color,
+    this.color,
   });
 
   final String label;
   final IconData icon;
   final String route;
-  final Color color;
+
+  /// 可选的固定图标色；为 null 时使用主题主色区分入口。
+  final Color? color;
 }
 
 class TofuScroll extends StatelessWidget {
   const TofuScroll({super.key});
 
   static const items = [
-    TofuItem(
-      label: '看热播',
-      icon: Icons.play_circle,
-      route: '/rankings?tab=hot',
-      color: Colors.lightBlue,
-    ),
-    TofuItem(
-      label: '随便看',
-      icon: Icons.casino,
-      route: '/lucky-movies',
-      color: Colors.purpleAccent,
-    ),
-    TofuItem(
-      label: 'AV资讯',
-      icon: Icons.article,
-      route: '/articles',
-      color: Colors.pinkAccent,
-    ),
-    TofuItem(
-      label: '看短评',
-      icon: Icons.reviews,
-      route: '/reviews',
-      color: Colors.orangeAccent,
-    ),
-    TofuItem(
-      label: '找磁链',
-      icon: Icons.link,
-      route: '/search/magnet',
-      color: Colors.green,
-    ),
-    TofuItem(
-      label: '系列',
-      icon: Icons.collections,
-      route: '/series',
-      color: Colors.teal,
-    ),
-    TofuItem(
-      label: '片商',
-      icon: Icons.business,
-      route: '/makers',
-      color: Colors.deepOrangeAccent,
-    ),
-    TofuItem(
-      label: '导演',
-      icon: Icons.person,
-      route: '/directors',
-      color: Colors.blueGrey,
-    ),
+    TofuItem(label: '看热播', icon: Icons.play_circle, route: '/rankings?tab=hot'),
+    TofuItem(label: '随便看', icon: Icons.casino, route: '/lucky-movies'),
+    TofuItem(label: 'AV资讯', icon: Icons.article, route: '/articles'),
+    TofuItem(label: '看短评', icon: Icons.reviews, route: '/reviews'),
+    TofuItem(label: '找磁链', icon: Icons.link, route: '/search/magnet'),
+    TofuItem(label: '系列', icon: Icons.collections, route: '/series'),
+    TofuItem(label: '片商', icon: Icons.business, route: '/makers'),
+    TofuItem(label: '导演', icon: Icons.person, route: '/directors'),
   ];
 
   @override
@@ -76,12 +38,14 @@ class TofuScroll extends StatelessWidget {
     // 豆腐块将不再实时跟随深浅色切换。
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final textStyle = theme.textTheme.bodySmall;
+    final textStyle = theme.textTheme.labelMedium?.copyWith(
+      color: colorScheme.onSurface,
+    );
     return SizedBox(
       height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
@@ -91,12 +55,9 @@ class TofuScroll extends StatelessWidget {
             child: Card(
               key: Key('tofu-${item.label}'),
               margin: EdgeInsets.zero,
-              elevation: 2,
-              shadowColor: Colors.black.withValues(alpha: 0.16),
               color: colorScheme.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(12),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -111,8 +72,17 @@ class TofuScroll extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 4,
                   children: [
-                    Icon(item.icon, size: 24, color: item.color),
-                    Text(item.label, style: textStyle),
+                    Icon(
+                      item.icon,
+                      size: 22,
+                      color: item.color ?? colorScheme.primary,
+                    ),
+                    Text(
+                      item.label,
+                      style: textStyle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),

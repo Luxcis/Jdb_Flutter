@@ -76,7 +76,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ProfileReviewMoviesScreen), findsOneWidget);
-    expect(find.byType(ProfileMovieCollectionScreen), findsNothing);
     expect(find.text('我想看的'), findsOneWidget);
     expect(find.byIcon(Icons.filter_list), findsNothing);
   });
@@ -88,7 +87,6 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ProfileReviewMoviesScreen), findsOneWidget);
-    expect(find.byType(ProfileMovieCollectionScreen), findsNothing);
     expect(find.text('我看过的'), findsOneWidget);
     expect(find.byIcon(Icons.filter_list), findsNothing);
   });

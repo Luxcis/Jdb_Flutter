@@ -119,10 +119,10 @@ Future<void> _mount(WidgetTester tester, _Harness harness) async {
   await tester.pumpAndSettle();
 }
 
-/// 返回「当前版本」行 trailing 的 TextButton。
+/// 返回「版本」行 trailing 的 TextButton。
 TextButton _trailingButton(WidgetTester tester) {
   final tile = find.ancestor(
-    of: find.text('当前版本'),
+    of: find.text('版本'),
     matching: find.byType(ListTile),
   );
   return tester.widget<TextButton>(

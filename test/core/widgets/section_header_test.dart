@@ -13,7 +13,7 @@ void main() {
     );
 
     final title = tester.widget<Text>(find.text('最新上架'));
-    expect(title.style?.fontWeight, FontWeight.w700);
+    expect(title.style?.fontWeight, FontWeight.w600);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
   });
 

@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
 
     expect(find.byIcon(Icons.search), findsOneWidget);
-    expect(find.text('输入演员或番号等关键字'), findsOneWidget);
+    expect(find.text('搜索影片、演员或番号'), findsOneWidget);
 
     await tester.tap(find.byType(HomeSearchBar));
     await tester.pumpAndSettle();

@@ -43,7 +43,7 @@ class _Top250FilterSheetState extends State<Top250FilterSheet> {
       key: const Key('top250-filter-list'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        Text('筛选', style: Theme.of(context).textTheme.headlineSmall),
+        Text('筛选', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -91,8 +91,7 @@ class _Top250FilterSheetState extends State<Top250FilterSheet> {
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('未标「看过」'),
-          subtitle: const Text('仅查看还未被标记「看过」的影片'),
+          title: const Text('仅未看过'),
           value: _value.ignoreWatched,
           onChanged: (value) => _emit(_value.copyWith(ignoreWatched: value)),
         ),

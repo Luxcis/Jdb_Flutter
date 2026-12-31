@@ -107,7 +107,7 @@ class _MagnetSearchScreenState extends State<MagnetSearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: '搜索磁链...',
+            hintText: '搜索磁链',
             border: InputBorder.none,
           ),
           onSubmitted: (value) => _search(value, fromRecent: false),

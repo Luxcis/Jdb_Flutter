@@ -203,7 +203,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
                 '存入清单',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             Padding(
@@ -229,7 +229,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
                     onPressed: _creating
                         ? null
                         : () => unawaited(_createList()),
-                    child: Text(_creating ? '创建中' : '创建'),
+                    child: Text(_creating ? '创建中' : '新建'),
                   ),
                 ],
               ),
@@ -268,7 +268,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
           value: list.hasMovie,
           onChanged: pending ? null : (_) => unawaited(_toggleList(list)),
           title: Text(list.name),
-          subtitle: Text('${list.movieCount} 部影片，被查看 ${list.viewedCount} 次'),
+          subtitle: Text('${list.movieCount} 部影片，浏览 ${list.viewedCount} 次'),
           controlAffinity: ListTileControlAffinity.leading,
           secondary: pending
               ? const SizedBox.square(

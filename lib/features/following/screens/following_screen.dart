@@ -45,7 +45,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('我的关注')),
       body: tags.isEmpty
-          ? const Center(child: Text('暂无关注标签'))
+          ? const Center(child: Text('暂无关注'))
           : ListView.separated(
               itemCount: tags.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -68,11 +68,6 @@ class _FollowingScreenState extends State<FollowingScreen> {
                   child: ListTile(
                     title: Text(
                       tag.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      tag.value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

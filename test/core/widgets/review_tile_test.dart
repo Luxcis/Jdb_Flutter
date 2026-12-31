@@ -145,7 +145,7 @@ void main() {
   testWidgets('有影片信息时渲染影片信息区', (tester) async {
     await tester.pumpWidget(_wrap(ReviewTile(review: _review(movie: _movie))));
 
-    expect(find.text('ABC-001 / 2026-08-05'), findsOneWidget);
+    expect(find.text('ABC-001，2026-08-05'), findsOneWidget);
     expect(find.text('评论内容'), findsOneWidget);
     final title = tester.widget<Text>(find.text('这是一个非常长的影片标题需要省略显示最多两行'));
     expect(title.maxLines, 2);
@@ -155,7 +155,7 @@ void main() {
   testWidgets('无影片信息时不渲染影片信息区', (tester) async {
     await tester.pumpWidget(_wrap(ReviewTile(review: _review())));
 
-    expect(find.text('ABC-001 / 2026-08-05'), findsNothing);
+    expect(find.text('ABC-001，2026-08-05'), findsNothing);
     expect(find.text('这是一个非常长的影片标题需要省略显示最多两行'), findsNothing);
     // 影片区不渲染，点赞行常驻为唯一 InkWell
     expect(find.byType(InkWell), findsOneWidget);

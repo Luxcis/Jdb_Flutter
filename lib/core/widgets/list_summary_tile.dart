@@ -45,7 +45,7 @@ class ListSummaryTile extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         showViewCount
-            ? '${list.movieCount} 部影片，被查看 ${list.viewedCount} 次'
+            ? '${list.movieCount} 部影片，浏览 ${list.viewedCount} 次'
             : '${list.movieCount} 部影片',
       ),
     ),

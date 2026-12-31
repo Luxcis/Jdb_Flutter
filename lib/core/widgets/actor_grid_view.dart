@@ -69,7 +69,7 @@ class ActorGridView extends StatelessWidget {
               child: SizedBox.square(
                 key: Key('actor-grid-initial-loading'),
                 dimension: 36,
-                child: CircularProgressIndicator(),
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
             );
           case PaginationPhase.empty:

@@ -172,7 +172,7 @@ class Top250LoadMoreError extends StatelessWidget {
         key: const Key('top250-load-more-retry'),
         onPressed: onRetry,
         icon: const Icon(Icons.refresh),
-        label: const Text('加载失败，点击重试'),
+        label: const Text('重试'),
       ),
     );
   }

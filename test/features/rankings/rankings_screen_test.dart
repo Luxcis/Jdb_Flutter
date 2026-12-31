@@ -6,6 +6,7 @@ import 'package:jade/core/network/endpoints.dart';
 import 'package:jade/core/network/testing/fake_adapter.dart';
 import 'package:jade/core/providers/auth_provider.dart';
 import 'package:jade/router/routes.dart';
+import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/core/widgets/movie_list_tile.dart';
 import 'package:jade/core/widgets/rating_badge.dart';
 import 'package:jade/features/rankings/screens/rankings_screen.dart';
@@ -219,11 +220,11 @@ void main() {
       initialTabIndex: 0,
     );
 
-    expect(find.byTooltip('筛选 Top250'), findsOneWidget);
+    expect(find.byTooltip('筛选'), findsOneWidget);
     expect(find.byTooltip('搜索'), findsOneWidget);
     expect(
       tester.getCenter(find.byTooltip('搜索')).dx,
-      greaterThan(tester.getCenter(find.byTooltip('筛选 Top250')).dx),
+      greaterThan(tester.getCenter(find.byTooltip('筛选')).dx),
     );
 
     await tester.tap(find.byTooltip('搜索'));
@@ -244,7 +245,7 @@ void main() {
       ),
       isNotEmpty,
     );
-    expect(find.byTooltip('筛选 Top250'), findsNothing);
+    expect(find.byTooltip('筛选'), findsNothing);
   });
 
   testWidgets('切换到看热播时先显示 Loading 且不显示空网格', (tester) async {
@@ -256,7 +257,7 @@ void main() {
     await _showTab(tester, 1);
 
     expect(find.byKey(const Key('movie-grid-initial-loading')), findsWidgets);
-    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(MovieCard), findsNothing);
     expect(
       fixture.adapter.requests.map((request) => request.path),
       contains(Endpoints.rankingsPlayback),
@@ -411,8 +412,8 @@ void main() {
     await _pumpRankings(tester, initialTabIndex: 0);
     await _pumpRankingFrame(tester);
 
-    expect(find.byTooltip('筛选 Top250'), findsOneWidget);
-    await tester.tap(find.byTooltip('筛选 Top250'));
+    expect(find.byTooltip('筛选'), findsOneWidget);
+    await tester.tap(find.byTooltip('筛选'));
     await tester.pump();
     await _pumpRankingFrame(tester);
 
@@ -456,19 +457,19 @@ void main() {
 
     await _scrollFilterSheetToBottom(tester);
     expect(find.text('起始排名'), findsOneWidget);
-    expect(find.text('未标「看过」'), findsOneWidget);
+    expect(find.text('仅未看过'), findsOneWidget);
 
     await tester.tapAt(const Offset(8, 8));
     await tester.pump();
     await _pumpRankingFrame(tester);
     await _showTab(tester, 1);
-    expect(find.byTooltip('筛选 Top250'), findsNothing);
+    expect(find.byTooltip('筛选'), findsNothing);
   });
 
   testWidgets('Top250 筛选立即刷新并保持抽屉打开', (tester) async {
     final fixture = await _pumpRankings(tester, initialTabIndex: 0);
     await _pumpRankingFrame(tester);
-    await tester.tap(find.byTooltip('筛选 Top250'));
+    await tester.tap(find.byTooltip('筛选'));
     await tester.pump();
     await _pumpRankingFrame(tester);
 
@@ -725,7 +726,7 @@ void main() {
       top250Responses: [_top250Response(1, 1), _top250Response(201, 50)],
     );
     await _pumpRankingFrame(tester);
-    await tester.tap(find.byTooltip('筛选 Top250'));
+    await tester.tap(find.byTooltip('筛选'));
     await tester.pump();
     await _pumpRankingFrame(tester);
     await _scrollFilterSheetToBottom(tester);
@@ -758,7 +759,7 @@ void main() {
       ],
     );
     await _pumpRankingFrame(tester);
-    await tester.tap(find.byTooltip('筛选 Top250'));
+    await tester.tap(find.byTooltip('筛选'));
     await tester.pump();
     await _pumpRankingFrame(tester);
     await _scrollFilterSheetToBottom(tester);

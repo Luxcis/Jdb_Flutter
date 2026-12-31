@@ -108,7 +108,7 @@ void main() {
     expect(find.text('我的清单'), findsOneWidget);
     expect(find.text('收藏精选'), findsOneWidget);
     expect(find.text('待看片单'), findsOneWidget);
-    expect(find.text('3 部影片，被查看 10 次'), findsOneWidget);
+    expect(find.text('3 部影片，浏览 10 次'), findsOneWidget);
     expect(source.sortRequests, ['updated_at']);
   });
 

@@ -75,9 +75,9 @@ Future<void> _swipeAndConfirm(
 }
 
 void main() {
-  testWidgets('空态展示暂无关注标签', (tester) async {
+  testWidgets('空态展示暂无关注', (tester) async {
     await _pumpPage(tester);
-    expect(find.text('暂无关注标签'), findsOneWidget);
+    expect(find.text('暂无关注'), findsOneWidget);
   });
 
   testWidgets('列表展示标签', (tester) async {
@@ -86,7 +86,6 @@ void main() {
       tags: const [FollowTagItem(id: '1', name: '有碼,森螢', value: '0:a:g1Q')],
     );
     expect(find.text('有碼,森螢'), findsOneWidget);
-    expect(find.text('0:a:g1Q'), findsOneWidget);
   });
 
   testWidgets('左滑取消关注成功：确认后该项被移除', (tester) async {

@@ -25,7 +25,7 @@ void main() {
     );
 
     expect(find.text('收藏精选'), findsOneWidget);
-    expect(find.text('12 部影片，被查看 34 次'), findsOneWidget);
+    expect(find.text('12 部影片，浏览 34 次'), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     expect(
       tester.widget<Text>(find.text('收藏精选')).style?.fontWeight,
@@ -74,7 +74,7 @@ void main() {
     });
   });
 
-  testWidgets('showViewCount 为 false 时副标题不显示被查看次数', (tester) async {
+  testWidgets('showViewCount 为 false 时副标题不显示浏览次数', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -92,7 +92,7 @@ void main() {
     );
 
     expect(find.text('12 部影片'), findsOneWidget);
-    expect(find.text('12 部影片，被查看 34 次'), findsNothing);
-    expect(find.textContaining('被查看'), findsNothing);
+    expect(find.text('12 部影片，浏览 34 次'), findsNothing);
+    expect(find.textContaining('浏览'), findsNothing);
   });
 }

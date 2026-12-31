@@ -184,7 +184,7 @@ void main() {
     await tester.tap(find.text('线路选择'));
     await tester.pumpAndSettle();
 
-    expect(find.text('自动（推荐）'), findsOneWidget);
+    expect(find.text('自动'), findsNWidgets(2));
     expect(find.text('backup1.com'), findsOneWidget);
 
     await tester.tap(find.text('backup1.com'));
@@ -236,7 +236,7 @@ void main() {
     await tester.tap(find.text('线路选择'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('自动（推荐）'));
+    await tester.tap(find.text('自动').last);
     await tester.pumpAndSettle();
 
     expect(dm.isAutoMode, isTrue);
@@ -366,7 +366,7 @@ void main() {
     expect(find.text('缓存已清除'), findsOneWidget);
   });
 
-  testWidgets('当前版本是 settings cells 最后一行且不显示构建号', (tester) async {
+  testWidgets('版本是 settings cells 最后一行且不显示构建号', (tester) async {
     final subject = await _pumpSettings(
       tester,
       appVersionService: const _FixedAppVersionService('0.7.1'),
@@ -374,11 +374,11 @@ void main() {
     addTearDown(subject.dispose);
     await tester.pumpAndSettle();
 
-    expect(find.text('当前版本'), findsOneWidget);
+    expect(find.text('版本'), findsOneWidget);
     expect(find.text('0.7.1'), findsOneWidget);
     expect(find.textContaining('+701'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('当前版本')).dy,
+      tester.getTopLeft(find.text('版本')).dy,
       greaterThan(tester.getTopLeft(find.text('清除缓存')).dy),
     );
   });
@@ -391,7 +391,7 @@ void main() {
     addTearDown(subject.dispose);
     await tester.pumpAndSettle();
 
-    expect(find.text('当前版本'), findsOneWidget);
+    expect(find.text('版本'), findsOneWidget);
     expect(find.text('未知'), findsOneWidget);
   });
 
@@ -422,7 +422,7 @@ void main() {
 
     expect(find.text('https://hub.luxcis.top/'), findsOneWidget);
     expect(find.text('https://gh-proxy.com/'), findsOneWidget);
-    expect(find.text('自定义…'), findsOneWidget);
+    expect(find.text('自定义地址'), findsOneWidget);
 
     await tester.tap(find.text('https://hub.luxcis.top/'));
     await tester.pumpAndSettle();
@@ -454,7 +454,7 @@ void main() {
 
     await tester.tap(find.text('GitHub 代理'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('自定义…'));
+    await tester.tap(find.text('自定义地址'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -493,7 +493,7 @@ void main() {
 
     await tester.tap(find.text('GitHub 代理'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('自定义…'));
+    await tester.tap(find.text('自定义地址'));
     await tester.pumpAndSettle();
 
     // 不输入直接点确定：应提示且保持弹窗
@@ -507,7 +507,7 @@ void main() {
     expect(prefs.getString(StorageKeys.githubProxy), isNull);
   });
 
-  testWidgets('在线播放地址默认不可见，连点当前版本 5 次后显示并持久化', (tester) async {
+  testWidgets('在线播放地址默认不可见，连点版本 5 次后显示并持久化', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final settings = await SettingsProvider.create(prefs);
@@ -535,12 +535,12 @@ void main() {
     expect(find.text('在线播放地址'), findsNothing);
 
     for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text('当前版本'));
+      await tester.tap(find.text('版本'));
       await tester.pump();
     }
     expect(find.byKey(const Key('online-playback-base-url')), findsNothing);
 
-    await tester.tap(find.text('当前版本'));
+    await tester.tap(find.text('版本'));
     await tester.pumpAndSettle();
 
     expect(settings.onlinePlaybackSettingVisible, isTrue);
@@ -575,7 +575,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('当前版本'));
+      await tester.tap(find.text('版本'));
       await tester.pump();
     }
     await tester.pumpAndSettle();

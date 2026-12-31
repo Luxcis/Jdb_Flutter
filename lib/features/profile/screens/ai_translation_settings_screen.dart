@@ -277,7 +277,7 @@ class _AiTranslationSettingsScreenState
                       decoration: InputDecoration(
                         labelText: 'AI 接口',
                         hintText: _protocol.endpointHint,
-                        helperText: '测试连接时自动拼接 ${_protocol.requestPath}',
+                        helperText: '自动拼接 ${_protocol.requestPath}',
                         errorText: _endpointError,
                         border: const OutlineInputBorder(),
                       ),
@@ -401,7 +401,7 @@ class _AiTranslationSettingsScreenState
                     : Icons.error_outline,
                 size: 18,
                 color: result.isSuccess
-                    ? Colors.green
+                    ? theme.colorScheme.primary
                     : theme.colorScheme.error,
               ),
               const SizedBox(width: 8),

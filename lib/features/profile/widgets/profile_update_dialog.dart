@@ -165,7 +165,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('当前版本：', style: Theme.of(context).textTheme.bodySmall),
+                Text('版本', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 SelectableText(
                   result.release.body.isEmpty ? '暂无更新日志' : result.release.body,

@@ -106,7 +106,7 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
           controller: _textController,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: '搜索磁链...',
+            hintText: '搜索磁链',
             border: InputBorder.none,
           ),
           onSubmitted: _search,
@@ -193,7 +193,7 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
               key: const Key('magnet-load-more-retry'),
               onPressed: _controller.fetchMore,
               icon: const Icon(Icons.refresh),
-              label: const Text('加载失败，点击重试'),
+              label: const Text('重试'),
             ),
           );
         },

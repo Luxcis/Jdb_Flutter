@@ -30,15 +30,15 @@ class MovieCategorySection extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
+        spacing: 8,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 6),
             child: Text(
-              '类别:',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              '类别',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
@@ -139,8 +139,8 @@ class MovieScreenshotSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasPreview = previewCoverUrl != null;
     return MovieSection(
-      title: '预告片 / 剧照',
-      titleTrailing: urls.isEmpty ? null : '共 ${urls.length} 张',
+      title: '预告片与剧照',
+      titleTrailing: urls.isEmpty ? null : '${urls.length} 张',
       height: screenshotSlotHeight,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),

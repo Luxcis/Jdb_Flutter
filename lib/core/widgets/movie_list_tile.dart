@@ -120,32 +120,30 @@ class MovieListTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text.rich(
-              TextSpan(
-                style: textTheme.labelSmall?.copyWith(color: secondaryColor),
-                children: [
-                  TextSpan(
-                    text: movie.number,
-                    style: TextStyle(color: numberColor),
-                  ),
-                  if (date.isNotEmpty) ...[
-                    const TextSpan(text: ' / '),
-                    TextSpan(text: date),
-                  ],
-                  if (status != null) ...[
-                    const TextSpan(text: ' / '),
-                    TextSpan(
-                      text: status,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  movie.number,
+                  style: textTheme.labelSmall?.copyWith(color: numberColor),
+                ),
+                if (date.isNotEmpty)
+                  Text(
+                    date,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: secondaryColor,
                     ),
-                  ],
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+                  ),
+                if (status != null)
+                  Text(
+                    status,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
             ),
           ],
         ),

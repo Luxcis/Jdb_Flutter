@@ -186,14 +186,14 @@ class AdvancedSearchResultConditions extends StatelessWidget {
         return Chip(
           key: key,
           label: Text(label),
-          labelStyle: TextStyle(color: colors.onPrimary),
-          backgroundColor: colors.primary,
+          labelStyle: TextStyle(color: colors.onSecondaryContainer),
+          backgroundColor: colors.secondaryContainer,
           side: BorderSide.none,
           deleteButtonTooltipMessage: onDeleted == null ? null : '删除',
           deleteIcon: onDeleted == null
               ? null
-              : Icon(Icons.close, size: 18, color: colors.onPrimary),
-          deleteIconColor: colors.onPrimary,
+              : Icon(Icons.close, size: 18, color: colors.onSecondaryContainer),
+          deleteIconColor: colors.onSecondaryContainer,
           onDeleted: onDeleted,
         );
       },

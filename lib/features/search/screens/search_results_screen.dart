@@ -102,7 +102,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
           controller: _controller,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: '搜索...',
+            hintText: '搜索影片、演员或番号',
             border: InputBorder.none,
           ),
           onSubmitted: _search,
