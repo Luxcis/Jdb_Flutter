@@ -6,6 +6,30 @@ import 'package:jade/features/home/services/home_service.dart';
 /// 首页分区标识。
 enum HomeSectionKind { recommends, latest, magnets }
 
+/// 首页单个分区的呈现阶段。
+///
+/// 由 [HomeSection.isLoading]、[HomeSection.error]、[HomeSection.items] 派生；
+/// 页面按该阶段穷尽分支，避免出现「加载中且出错」等非法组合被直接渲染。
+enum HomeSectionPhase {
+  /// 首次加载中，尚无内容。
+  initialLoading,
+
+  /// 首次加载失败，尚无内容。
+  initialError,
+
+  /// 加载成功但结果为空。
+  empty,
+
+  /// 有内容且空闲。
+  content,
+
+  /// 有内容，正在加载中（重试/重载保留旧数据）。
+  reloading,
+
+  /// 有内容但最近一次请求失败（旧数据保留，错误文案可见）。
+  failedWithContent,
+}
+
 /// 单个分区的数据与加载状态。
 @immutable
 class HomeSection {
@@ -18,6 +42,21 @@ class HomeSection {
   final List<MovieSummary> items;
   final bool isLoading;
   final String? error;
+
+  /// 当前呈现阶段；UI 应优先按该值穷尽 `switch`。
+  HomeSectionPhase get phase {
+    if (isLoading) {
+      return items.isEmpty
+          ? HomeSectionPhase.initialLoading
+          : HomeSectionPhase.reloading;
+    }
+    if (error != null) {
+      return items.isEmpty
+          ? HomeSectionPhase.initialError
+          : HomeSectionPhase.failedWithContent;
+    }
+    return items.isEmpty ? HomeSectionPhase.empty : HomeSectionPhase.content;
+  }
 
   /// 标记分区开始加载（保留旧数据，清除错误）。
   HomeSection startLoading() => HomeSection(items: items, isLoading: true);
@@ -43,6 +82,14 @@ class HomeProvider extends ChangeNotifier {
   Future<bool>? _activeRefresh;
   int _latestPage = 1;
   int _magnetPage = 1;
+
+  /// 首页整体生命周期阶段：idle → loading（首次加载）→ ready / failed。
+  /// 当前实现中 `_refreshingAll` 作为并发保护继续保留；该 getter 提供给
+  /// 需要判断「是否已首次加载完成」的调用方与文档索引。
+  bool get hasLoadedOnce =>
+      recommends.phase != HomeSectionPhase.initialLoading &&
+      latest.phase != HomeSectionPhase.initialLoading &&
+      magnetUpdates.phase != HomeSectionPhase.initialLoading;
 
   /// 每个分区最近一次请求的代际；旧请求完成时若代际已变则不写回，
   /// 避免在途的换组/重试/首次加载响应覆盖更新的刷新结果。

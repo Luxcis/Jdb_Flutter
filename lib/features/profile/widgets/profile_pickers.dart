@@ -31,15 +31,15 @@ class LinePickerSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                '线路选择',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('线路选择'),
               ),
             ),
             ListTile(
-              title: const Text('自动（推荐）'),
-              subtitle: const Text('请求失败时自动切换可用线路'),
+              title: const Text('自动'),
+              subtitle: const Text('请求失败时自动切换线路'),
               trailing: dm.isAutoMode ? const Icon(Icons.check) : null,
               onTap: () => onSelected('auto'),
             ),
@@ -98,10 +98,10 @@ class GithubProxyPickerSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'GitHub 代理',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('GitHub 代理'),
             ),
           ),
           ListTile(
@@ -122,7 +122,7 @@ class GithubProxyPickerSheet extends StatelessWidget {
               },
             ),
           ListTile(
-            title: const Text('自定义…'),
+            title: const Text('自定义地址'),
             trailing: isCustom ? const Icon(Icons.check) : null,
             onTap: () => _selectCustom(context),
           ),
@@ -188,7 +188,7 @@ class _CustomProxyDialogState extends State<CustomProxyDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        TextButton(onPressed: _submit, child: const Text('确定')),
+        FilledButton(onPressed: _submit, child: const Text('确定')),
       ],
     );
   }
@@ -253,7 +253,7 @@ class _OnlinePlayBaseUrlDialogState extends State<OnlinePlayBaseUrlDialog> {
           ),
           const SizedBox(height: 12),
           Text(
-            '填写服务基地址，播放地址为 服务地址/player/番号；留空则使用内置播放源。',
+            '按「服务地址/player/番号」拼接播放链接；留空则使用内置播放源。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -265,7 +265,7 @@ class _OnlinePlayBaseUrlDialogState extends State<OnlinePlayBaseUrlDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        TextButton(onPressed: _submit, child: const Text('确定')),
+        FilledButton(onPressed: _submit, child: const Text('确定')),
       ],
     );
   }

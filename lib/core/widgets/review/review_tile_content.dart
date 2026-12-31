@@ -23,7 +23,7 @@ class ReviewMovieHeader extends StatelessWidget {
     final meta = [
       if (number.isNotEmpty) number,
       if (releaseDate.isNotEmpty) releaseDate,
-    ].join(' / ');
+    ].join('，');
 
     return InkWell(
       onTap: onTap,
@@ -127,15 +127,17 @@ class ReviewLikeRow extends StatelessWidget {
                       key: liked
                           ? const Key('review-liked-icon')
                           : const Key('review-unliked-icon'),
-                      size: 20,
-                      color: colorScheme.primary,
+                      size: 18,
+                      color: liked
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Text(
                   likedCount.toString(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -147,7 +149,7 @@ class ReviewLikeRow extends StatelessWidget {
         if (createdAt != null)
           Text(
             createdAt!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
           ),

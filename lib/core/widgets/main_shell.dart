@@ -39,11 +39,31 @@ class _MainShellState extends State<MainShell> {
             initialLocation: i == widget.navigationShell.currentIndex,
           ),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.home), label: '首页'),
-            NavigationDestination(icon: Icon(Icons.bar_chart), label: '排行榜'),
-            NavigationDestination(icon: Icon(Icons.category), label: '类别'),
-            NavigationDestination(icon: Icon(Icons.people), label: '演员'),
-            NavigationDestination(icon: Icon(Icons.person), label: '我的'),
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: '首页',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.leaderboard_outlined),
+              selectedIcon: Icon(Icons.leaderboard),
+              label: '排行榜',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view),
+              label: '类别',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.people_outline),
+              selectedIcon: Icon(Icons.people),
+              label: '演员',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: '我的',
+            ),
           ],
         ),
       ),

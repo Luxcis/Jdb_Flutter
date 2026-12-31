@@ -76,7 +76,7 @@ void main() {
       dataSource: dataSource,
     );
 
-    expect(find.text('输入名称后点“搜索”'), findsOneWidget);
+    expect(find.text('输入名称后搜索'), findsOneWidget);
     expect(dataSource.suggestCalls, isEmpty);
   });
 
@@ -121,7 +121,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(dataSource.suggestCalls.single.query, '彩月');
-    expect(find.text('别名甲,别名乙 · 44 部'), findsOneWidget);
+    expect(find.text('别名甲,别名乙，44 部'), findsOneWidget);
 
     for (var index = 0; index < 6; index++) {
       await tester.tap(find.text('演员$index'));
@@ -226,7 +226,7 @@ void main() {
     await tester.tap(find.text('搜索'));
     await tester.pumpAndSettle();
 
-    expect(find.text('未找到相关结果'), findsOneWidget);
+    expect(find.text('未找到结果'), findsOneWidget);
   });
 
   testWidgets('请求失败展示错误并可重试', (tester) async {

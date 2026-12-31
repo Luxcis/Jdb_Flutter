@@ -43,6 +43,13 @@ class UpdateDialog extends StatefulWidget {
   State<UpdateDialog> createState() => _UpdateDialogState();
 }
 
+/// 弹窗阶段（显式状态机）。
+///
+/// 合法迁移：
+/// idle → downloading → verifying → closed(opened)
+/// idle → downloading → idle（下载失败，可重试）
+/// verifying → failedRetryState（hashMismatch / hashUnavailable / openFailed）
+/// failedRetryState → downloading（重新下载）或 verifying（手动安装重试）
 enum _Phase { idle, downloading, downloaded, verifying }
 
 // `downloaded` 仅作为校验失败后的重试状态：下载成功后不停留，
@@ -56,6 +63,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   String _apkPath = '';
   String? _failureText;
   _FailureKind? _failureKind;
+  int _operationId = 0;
 
   String get _failureMessage {
     switch (_failureKind) {
@@ -73,42 +81,56 @@ class _UpdateDialogState extends State<UpdateDialog> {
   }
 
   Future<void> _startDownload() async {
+    if (_phase == _Phase.downloading || _phase == _Phase.verifying) return;
+    final operation = ++_operationId;
     setState(() {
       _phase = _Phase.downloading;
+      _progress = 0;
       _failureText = null;
       _failureKind = null;
     });
     try {
       final path = await widget.download(widget.result, (received, total) {
-        if (total > 0 && mounted) {
+        if (total > 0 && mounted && operation == _operationId) {
           setState(() => _progress = received / total);
         }
       });
-      if (!mounted) return;
+      if (!mounted || operation != _operationId) return;
       setState(() => _apkPath = path);
       // 下载完成后自动触发安装流程：校验通过即调起系统安装器，无需点击。
-      await _runInstall();
+      await _runInstall(operation);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _phase = _Phase.idle;
-          _failureKind = _FailureKind.download;
-          _failureText = _failureMessage;
-        });
-      }
+      if (!mounted || operation != _operationId) return;
+      setState(() {
+        _phase = _Phase.idle;
+        _failureKind = _FailureKind.download;
+        _failureText = _failureMessage;
+      });
     }
   }
 
   /// 校验并调起安装编排：下载完成后自动触发；校验失败停留在重新下载态，
   /// 之后由「安装」按钮手动重试。
-  Future<void> _runInstall() async {
+  Future<void> _runInstall(int operation) async {
+    if (!mounted || operation != _operationId) return;
     setState(() {
       _phase = _Phase.verifying;
       _failureText = null;
       _failureKind = null;
     });
-    final outcome = await widget.install(_apkPath);
-    if (!mounted) return;
+    final ApkInstallOutcome outcome;
+    try {
+      outcome = await widget.install(_apkPath);
+    } catch (_) {
+      if (!mounted || operation != _operationId) return;
+      setState(() {
+        _phase = _Phase.downloaded;
+        _failureKind = _FailureKind.openFailed;
+        _failureText = _failureMessage;
+      });
+      return;
+    }
+    if (!mounted || operation != _operationId) return;
     if (outcome == ApkInstallOutcome.opened) {
       Navigator.pop(context);
       return;
@@ -127,7 +149,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
   Future<void> _startInstall() async {
     if (_phase != _Phase.downloaded) return;
-    await _runInstall();
+    await _runInstall(_operationId);
   }
 
   @override
@@ -143,7 +165,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('当前版本：', style: Theme.of(context).textTheme.bodySmall),
+                Text('版本', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 SelectableText(
                   result.release.body.isEmpty ? '暂无更新日志' : result.release.body,
@@ -167,7 +189,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
               Text('正在校验安装包完整性…'),
             ],
           ),
-          _Phase.downloaded => const Text('下载完成，点击「安装」可开始更新'),
+          _Phase.downloaded => Text(
+            _failureKind == _FailureKind.hashMismatch
+                ? '安装包校验失败，已删除安装包，请重新下载'
+                : '下载完成，点击「安装」可开始更新',
+          ),
         },
       ),
       actions: [
@@ -201,11 +227,17 @@ class _UpdateDialogState extends State<UpdateDialog> {
         final needsRedownload = _failureKind == _FailureKind.hashMismatch;
         return [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () {
+              _operationId++;
+              Navigator.pop(context);
+            },
             child: const Text('稍后再说'),
           ),
           TextButton(
-            onPressed: needsRedownload ? _startDownload : _startInstall,
+            // 下载中/校验中/重试期间由阶段守卫保证不会并发触发。
+            onPressed: needsRedownload
+                ? () => _startDownload()
+                : () => _startInstall(),
             child: Text(needsRedownload ? '重新下载' : '安装'),
           ),
         ];

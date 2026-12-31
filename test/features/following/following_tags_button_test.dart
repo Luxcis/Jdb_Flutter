@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/widgets/following_tags_button.dart';
 
 void main() {
-  testWidgets('未关注显示 visibility 图标', (tester) async {
+  testWidgets('未关注显示空心书签图标', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -15,11 +15,11 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.visibility), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_off), findsNothing);
+    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+    expect(find.byIcon(Icons.bookmark), findsNothing);
   });
 
-  testWidgets('已关注显示 visibility_off 图标', (tester) async {
+  testWidgets('已关注显示实心书签图标', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -31,7 +31,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
   });
 
   testWidgets('enabled=false 时禁用按钮', (tester) async {

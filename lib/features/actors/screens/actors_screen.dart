@@ -173,11 +173,11 @@ class _RecommendTabState extends State<_RecommendTab> {
 
     return CustomScrollView(
       slivers: [
-        const SectionHeader(title: '新人', bold: true).sliver,
+        const SectionHeader(title: '新人').sliver,
         _actorSliverGrid(data.newActors),
         const SectionHeader(title: '月排名').sliver,
         _actorSliverGrid(data.monthlyActors),
-        const SectionHeader(title: 'Fanza(DMM)推荐', bold: true).sliver,
+        const SectionHeader(title: 'Fanza(DMM)推荐').sliver,
         _actorSliverGrid(data.recommendActors),
       ],
     );
@@ -320,7 +320,7 @@ class _ActorListTabState extends State<_ActorListTab>
           const SizedBox(width: 8),
           IconButton(
             onPressed: _range == _ActorRange.all ? _openFilter : null,
-            icon: const Icon(Icons.filter_list),
+            icon: const Icon(Icons.filter_alt_outlined),
             tooltip: '筛选演员',
           ),
         ],

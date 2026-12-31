@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(TabBar), findsNothing);
   });
 
-  testWidgets('模块标题大号加粗且清空按钮位于历史标题右侧', (tester) async {
+  testWidgets('模块标题使用分区层级且清空按钮位于历史标题右侧', (tester) async {
     await _pumpSearchPage(
       tester,
       history: const ['历史番号'],
@@ -130,8 +130,8 @@ void main() {
 
     final title = tester.widget<Text>(find.text('历史搜索'));
     final theme = Theme.of(tester.element(find.byType(SearchScreen)));
-    expect(title.style?.fontWeight, FontWeight.bold);
-    expect(title.style?.fontSize, theme.textTheme.titleLarge?.fontSize);
+    expect(title.style?.fontWeight, FontWeight.w600);
+    expect(title.style?.fontSize, theme.textTheme.titleMedium?.fontSize);
     expect(
       tester.getCenter(find.text('清空')).dx,
       greaterThan(tester.getCenter(find.text('历史搜索')).dx),

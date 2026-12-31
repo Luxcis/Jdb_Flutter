@@ -182,7 +182,7 @@ class _ReviewListState extends State<_ReviewList>
                         child: TextButton.icon(
                           onPressed: _controller.fetchMore,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('加载失败，点击重试'),
+                          label: const Text('重试'),
                         ),
                       );
                     }

@@ -18,7 +18,7 @@ class SearchKeywordSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final titleStyle = Theme.of(
       context,
-    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold);
+    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(

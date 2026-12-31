@@ -87,18 +87,25 @@ class _Top250TabState extends State<Top250Tab>
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        if (_controller.error != null && _controller.items.isEmpty) {
-          return ErrorRetryWidget(
-            message: userFacingErrorMessage(_controller.error!),
-            onRetry: _controller.refresh,
-          );
-        }
-        if (_controller.isLoading && _controller.items.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        final phase = _controller.phase;
+        switch (phase) {
+          case PaginationPhase.initialError:
+            return ErrorRetryWidget(
+              message: userFacingErrorMessage(_controller.error!),
+              onRetry: _controller.refresh,
+            );
+          case PaginationPhase.initialLoading:
+            return const Center(child: CircularProgressIndicator());
+          case PaginationPhase.empty:
+          case PaginationPhase.content:
+          case PaginationPhase.loadingMore:
+          case PaginationPhase.refreshing:
+          case PaginationPhase.loadMoreError:
+            break;
         }
         final showFooter =
-            _controller.isLoading ||
-            (_controller.error != null && _controller.items.isNotEmpty);
+            phase == PaginationPhase.loadingMore ||
+            phase == PaginationPhase.loadMoreError;
         return RefreshIndicator(
           onRefresh: () => _controller.refresh(preserveItems: true),
           child: Stack(
@@ -118,7 +125,7 @@ class _Top250TabState extends State<Top250Tab>
                   itemCount: _controller.items.length + (showFooter ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == _controller.items.length) {
-                      if (_controller.isLoading) {
+                      if (phase == PaginationPhase.loadingMore) {
                         return const Padding(
                           key: Key('top250-loading-more'),
                           padding: EdgeInsets.all(16),
@@ -138,7 +145,7 @@ class _Top250TabState extends State<Top250Tab>
                   },
                 ),
               ),
-              if (_controller.isRefreshing)
+              if (phase == PaginationPhase.refreshing)
                 const Positioned(
                   top: 0,
                   left: 0,
@@ -165,7 +172,7 @@ class Top250LoadMoreError extends StatelessWidget {
         key: const Key('top250-load-more-retry'),
         onPressed: onRetry,
         icon: const Icon(Icons.refresh),
-        label: const Text('加载失败，点击重试'),
+        label: const Text('重试'),
       ),
     );
   }

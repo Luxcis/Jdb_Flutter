@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/models/movie.dart';
 import 'package:jade/core/models/paged_result.dart';
-import 'package:jade/core/widgets/filter_drawer.dart';
 import 'package:jade/core/widgets/movie_card.dart';
 import 'package:jade/core/widgets/movie_grid_view.dart';
 import 'package:jade/core/widgets/sort_segmented.dart';
@@ -98,7 +97,6 @@ void main() {
     }
     expect(find.byIcon(Icons.filter_list), findsNothing);
     expect(find.byIcon(Icons.filter_alt_outlined), findsNothing);
-    expect(find.byType(FilterDrawer), findsNothing);
     expect(find.byType(SortSegmented<String>), findsNWidgets(2));
     expect(
       tester

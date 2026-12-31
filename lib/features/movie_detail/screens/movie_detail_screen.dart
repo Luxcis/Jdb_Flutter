@@ -120,13 +120,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }) async {
     final state = _reviewsState;
     if (state == null) return;
-    state.beginLoad(sort);
+    final requestId = state.beginLoad(sort);
     try {
-      state.loaded(await service.getReviews(widget.id, sortBy: sort.value));
+      final reviews = await service.getReviews(widget.id, sortBy: sort.value);
+      state.loaded(reviews, requestId: requestId);
     } catch (error, stackTrace) {
       // 短评沿用空状态，不影响磁链与相关清单的错误处理；但保留失败日志。
       debugPrint('movie_detail reviews load failed: $error\n$stackTrace');
-      state.failedAsEmpty();
+      state.failedAsEmpty(requestId: requestId);
     }
   }
 
@@ -159,9 +160,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void _changeReviewSort(MovieReviewSort sort) {
     final state = _reviewsState;
     final service = _service;
-    if (state == null || state.loading || state.sort == sort) {
-      return;
-    }
+    if (state == null || state.loading) return;
+    // 加载失败后排序字段仍停在失败时的排序，允许对同一排序重试。
+    final retryingFailedSort =
+        state.phase == ReviewSectionPhase.failedEmpty && state.sort == sort;
+    if (state.sort == sort && !retryingFailedSort) return;
     if (service != null) {
       unawaited(_loadReviewsSection(service, sort: sort));
     }

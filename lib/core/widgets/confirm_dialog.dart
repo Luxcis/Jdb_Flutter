@@ -24,7 +24,7 @@ class ConfirmDialog {
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(cancelLabel),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(confirmLabel),
           ),

@@ -61,9 +61,11 @@ class MovieDetailTitleBar extends StatefulWidget {
   State<MovieDetailTitleBar> createState() => _MovieDetailTitleBarState();
 }
 
+/// 标题翻译按钮的状态机：未翻译 → 请求中 → 已缓存（原文/译文切换）或失败回退。
+enum _TitleTranslationPhase { idle, translating, translated }
+
 class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
-  /// 是否正在请求翻译；请求中按钮显示加载态并阻止重复触发。
-  bool _translating = false;
+  _TitleTranslationPhase _translationPhase = _TitleTranslationPhase.idle;
 
   /// 本次页面生命周期内缓存的译文；为 null 表示尚未成功翻译。
   String? _translatedTitle;
@@ -71,11 +73,14 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
   /// 当前标题区展示译文还是原文。
   bool _showTranslation = false;
 
+  bool get _translating =>
+      _translationPhase == _TitleTranslationPhase.translating;
+
   @override
   void didUpdateWidget(covariant MovieDetailTitleBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.title != widget.title) {
-      _translating = false;
+      _translationPhase = _TitleTranslationPhase.idle;
       _translatedTitle = null;
       _showTranslation = false;
     }
@@ -100,19 +105,19 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
       return;
     }
     // 点击后立即进入加载态，覆盖配置读取阶段，避免极快双击重复发起请求。
-    setState(() => _translating = true);
+    setState(() => _translationPhase = _TitleTranslationPhase.translating);
     AiTranslationSettings settings;
     try {
       settings = await _loadSettings();
     } catch (_) {
       if (!mounted) return;
-      setState(() => _translating = false);
+      setState(() => _translationPhase = _TitleTranslationPhase.idle);
       _showNotConfigured();
       return;
     }
     if (!mounted) return;
     if (!settings.isConfigured) {
-      setState(() => _translating = false);
+      setState(() => _translationPhase = _TitleTranslationPhase.idle);
       _showNotConfigured();
       return;
     }
@@ -122,10 +127,12 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
     );
     if (!mounted) return;
     setState(() {
-      _translating = false;
       if (result.isSuccess) {
+        _translationPhase = _TitleTranslationPhase.translated;
         _translatedTitle = result.translation;
         _showTranslation = true;
+      } else {
+        _translationPhase = _TitleTranslationPhase.idle;
       }
     });
     if (!result.isSuccess) {
@@ -154,7 +161,7 @@ class _MovieDetailTitleBarState extends State<MovieDetailTitleBar> {
     final theme = Theme.of(context);
     final style = (theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22))
         .copyWith(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: theme.colorScheme.onSurface,
         );
     final showingTranslation = _showTranslation && _translatedTitle != null;

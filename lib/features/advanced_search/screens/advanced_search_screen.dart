@@ -302,7 +302,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                 ),
                 AdvancedSearchValueRow(
                   key: const Key('advanced-search-row-maker'),
-                  label: '片商 / 卖家',
+                  label: '片商',
                   value: _singleText(_query.maker),
                   active: _query.maker != null,
                   onTap: () => _openPicker(AdvancedSearchKind.maker),

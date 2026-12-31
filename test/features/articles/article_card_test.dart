@@ -52,7 +52,7 @@ void main() {
     );
     final decoration = container.decoration! as BoxDecoration;
     final context = tester.element(find.text('业界'));
-    expect(decoration.color, Theme.of(context).colorScheme.error);
+    expect(decoration.color, Theme.of(context).colorScheme.secondaryContainer);
   });
 
   testWidgets('category 为空时不渲染标签', (tester) async {

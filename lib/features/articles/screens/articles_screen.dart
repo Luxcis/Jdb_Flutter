@@ -95,7 +95,7 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
                             key: const Key('articles-load-more-retry'),
                             onPressed: _ctrl.fetchMore,
                             icon: const Icon(Icons.refresh),
-                            label: const Text('加载失败，点击重试'),
+                            label: const Text('重试'),
                           ),
                         ),
                       if (_ctrl.isLoading)

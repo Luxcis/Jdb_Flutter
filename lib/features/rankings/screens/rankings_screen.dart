@@ -81,7 +81,7 @@ class _RankingsScreenState extends State<RankingsScreen>
         actions: [
           if (_selectedTabIndex == 0)
             IconButton(
-              tooltip: '筛选 Top250',
+              tooltip: '筛选',
               onPressed: _showTop250Filter,
               icon: const Icon(Icons.filter_alt_outlined),
             ),

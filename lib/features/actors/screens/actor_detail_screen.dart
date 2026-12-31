@@ -169,7 +169,10 @@ class _ActorDetailScreenState extends State<ActorDetailScreen> {
     final controller = _controller;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('演员详情'),
+        title: _SelectableActorName(
+          name: detail.name,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         actions: [
           FavoriteButton(
             hasCollected: detail.hasCollected,
@@ -186,36 +189,40 @@ class _ActorDetailScreenState extends State<ActorDetailScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
               children: [
                 SizedBox(
-                  width: 84,
-                  height: 84,
+                  width: 64,
+                  height: 64,
                   child: ActorAvatarImage(detail),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _SelectableActorName(
-                        name: detail.name,
-                        style: Theme.of(context).textTheme.titleLarge,
+                      Text('${detail.movieCount} 部影片'),
+                      const SizedBox(height: 2),
+                      TextButton(
+                        onPressed: _showInfo,
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('更多信息'),
                       ),
-                      const SizedBox(height: 6),
-                      Text('出演过 ${detail.movieCount} 部影片'),
                     ],
                   ),
                 ),
-                TextButton(onPressed: _showInfo, child: const Text('更多信息')),
               ],
             ),
           ),
           Expanded(
             child: controller != null
                 ? MovieGridView(controller: controller.movies)
-                : const Center(child: Text('暂无影片数据')),
+                : const Center(child: Text('暂无影片')),
           ),
         ],
       ),

@@ -72,7 +72,7 @@ class MagnetListTile extends StatelessWidget {
     final subtitle = [
       '${magnet.filesCount} 个文件',
       if (magnet.size != null && magnet.size!.isNotEmpty) magnet.size!,
-    ].join(' / ');
+    ].join('，');
     return Semantics(
       button: true,
       label: magnet.isEd2k
@@ -99,7 +99,7 @@ class MagnetListTile extends StatelessWidget {
                     child: Text(
                       magnet.title ?? magnet.hash,
                       style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

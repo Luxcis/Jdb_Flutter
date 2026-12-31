@@ -50,6 +50,14 @@ class MovieReviewActions extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       textStyle: Theme.of(context).textTheme.labelMedium,
     );
+    final secondaryStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      visualDensity: VisualDensity.compact,
+      textStyle: Theme.of(context).textTheme.labelMedium,
+      backgroundColor: colorScheme.secondaryContainer,
+      foregroundColor: colorScheme.onSecondaryContainer,
+    );
     final deleteStyle = FilledButton.styleFrom(
       minimumSize: const Size(0, 32),
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -82,7 +90,7 @@ class MovieReviewActions extends StatelessWidget {
           buttonKey: const Key('movie-watched-button'),
           label: '看过',
           onPressed: loading ? null : onWatched,
-          style: actionStyle,
+          style: secondaryStyle,
         ),
       );
     } else if (status == 'watched') {
@@ -100,7 +108,7 @@ class MovieReviewActions extends StatelessWidget {
           buttonKey: const Key('movie-want-watch-button'),
           label: '想看',
           onPressed: loading ? null : onWantWatch,
-          style: actionStyle,
+          style: secondaryStyle,
         ),
       );
       buttons.add(
@@ -108,7 +116,7 @@ class MovieReviewActions extends StatelessWidget {
           buttonKey: const Key('movie-watched-button'),
           label: '看过',
           onPressed: loading ? null : onWatched,
-          style: actionStyle,
+          style: secondaryStyle,
         ),
       );
     }
@@ -118,7 +126,7 @@ class MovieReviewActions extends StatelessWidget {
         buttonKey: const Key('movie-save-to-list-button'),
         label: '存入清单',
         onPressed: onSaveToList,
-        style: actionStyle,
+        style: secondaryStyle,
       ),
     );
 

@@ -21,10 +21,14 @@ class FollowingTagsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return IconButton(
       tooltip: !enabled ? '请先选择标签' : (following ? '取消关注' : '关注'),
       onPressed: busy || !enabled ? null : onPressed,
-      icon: Icon(following ? Icons.visibility_off : Icons.visibility),
+      icon: Icon(
+        following ? Icons.bookmark : Icons.bookmark_border,
+        color: following ? colors.primary : null,
+      ),
     );
   }
 }

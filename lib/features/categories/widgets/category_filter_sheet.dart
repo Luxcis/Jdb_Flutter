@@ -108,7 +108,7 @@ class _CategoryFilterSheetState extends State<CategoryFilterSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                 child: Row(
                   children: [
-                    Text('筛选', style: theme.textTheme.titleLarge),
+                    Text('筛选', style: theme.textTheme.titleMedium),
                     const Spacer(),
                     PopupMenuButton<CategorySort>(
                       key: const Key('category-sort-menu'),
@@ -262,7 +262,7 @@ class _FilterBody extends StatelessWidget {
         child: TextButton.icon(
           onPressed: controller.retryTags,
           icon: const Icon(Icons.refresh),
-          label: const Text('筛选内容加载失败，点击重试'),
+          label: const Text('重试'),
         ),
       );
     }

@@ -601,7 +601,7 @@ void main() {
     await initialization;
     await tester.pump();
 
-    final retry = find.text('筛选内容加载失败，点击重试');
+    final retry = find.text('重试');
     expect(retry, findsOneWidget);
 
     await tester.tap(retry);
@@ -742,8 +742,8 @@ void main() {
     await tester.tapAt(const Offset(8, 8));
     await _pumpPageTransition(tester);
 
-    // 点击关注按钮（未关注时显示 visibility 图标）。
-    await tester.tap(find.byIcon(Icons.visibility));
+    // 点击关注按钮（未关注时显示空心书签图标）。
+    await tester.tap(find.byIcon(Icons.bookmark_border));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

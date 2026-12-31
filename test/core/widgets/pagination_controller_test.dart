@@ -159,4 +159,126 @@ void main() {
     expect(controller.error, isNull);
     expect(controller.isRefreshing, isFalse);
   });
+
+  test('phase 覆盖首屏加载、空态、内容、追加、刷新与两类错误', () async {
+    PaginationPhase? phaseAfterReload;
+    PaginationPhase? phaseAfterAppend;
+    final first = Completer<PagedResult<int>>();
+    final append = Completer<PagedResult<int>>();
+    final refreshGate = Completer<PagedResult<int>>();
+    var call = 0;
+    late PaginationController<int> controller;
+    Future<PagedResult<int>> fetch(int _) {
+      call++;
+      if (call == 1) return first.future;
+      if (call == 2) {
+        return Future.value(
+          PagedResult(items: [1], currentPage: 1, totalPages: 2, total: 2),
+        );
+      }
+      if (call == 3) return append.future;
+      if (call == 4) return refreshGate.future;
+      return Future.value(
+        PagedResult(items: [2], currentPage: 1, totalPages: 1, total: 1),
+      );
+    }
+
+    controller = PaginationController<int>(fetch: fetch);
+    addTearDown(controller.dispose);
+
+    // 初始空列表且未加载。
+    expect(controller.phase, PaginationPhase.empty);
+
+    // 首屏加载中。
+    final loading = controller.fetchMore();
+    expect(controller.phase, PaginationPhase.initialLoading);
+    first.complete(
+      PagedResult(items: const [], currentPage: 1, totalPages: 1, total: 0),
+    );
+    await loading;
+    expect(controller.phase, PaginationPhase.empty);
+
+    // 重新加载得到内容。
+    await controller.reloadWith(fetch);
+    phaseAfterReload = controller.phase;
+    expect(phaseAfterReload, PaginationPhase.content);
+    expect(controller.hasMore, isTrue);
+
+    // 追加加载中。
+    final appendFuture = controller.fetchMore();
+    phaseAfterAppend = controller.phase;
+    expect(phaseAfterAppend, PaginationPhase.loadingMore);
+    append.complete(
+      PagedResult(items: [1, 2], currentPage: 2, totalPages: 2, total: 2),
+    );
+    await appendFuture;
+    expect(controller.phase, PaginationPhase.content);
+    expect(controller.hasMore, isFalse);
+
+    // 保留内容刷新中。
+    final refresh = controller.reloadWith(
+      (_) => refreshGate.future,
+      preserveItems: true,
+    );
+    expect(controller.phase, PaginationPhase.refreshing);
+    refreshGate.complete(
+      PagedResult(items: [3], currentPage: 1, totalPages: 1, total: 1),
+    );
+    await refresh;
+    expect(controller.phase, PaginationPhase.content);
+    expect(controller.items, [3]);
+
+    // 追加下一页失败。
+    final failing = controller.reloadWith(
+      (_) => Future.error(StateError('append failed')),
+      preserveItems: true,
+    );
+    await failing;
+    expect(controller.phase, PaginationPhase.loadMoreError);
+  });
+
+  test('刷新失败保留旧内容，随后重试成功整体替换且不残留旧数据', () async {
+    var call = 0;
+    final controller = PaginationController<int>(
+      fetch: (_) async {
+        call++;
+        if (call == 1) return _page([1]);
+        if (call == 2) throw StateError('refresh failed');
+        return _page([2]);
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await controller.fetchMore();
+    expect(controller.phase, PaginationPhase.content);
+
+    await controller.refresh();
+    expect(controller.items, [1]);
+    expect(controller.error, isNotNull);
+    expect(controller.phase, PaginationPhase.loadMoreError);
+
+    await controller.fetchMore();
+    expect(controller.items, [2]);
+    expect(controller.error, isNull);
+    expect(controller.phase, PaginationPhase.content);
+  });
+
+  test('首屏失败 phase 为 initialError，重试成功后回到 content', () async {
+    var call = 0;
+    final controller = PaginationController<int>(
+      fetch: (_) async {
+        call++;
+        if (call == 1) throw StateError('first failed');
+        return _page([7]);
+      },
+    );
+    addTearDown(controller.dispose);
+
+    await controller.fetchMore();
+    expect(controller.phase, PaginationPhase.initialError);
+
+    await controller.refresh();
+    expect(controller.phase, PaginationPhase.content);
+    expect(controller.items, [7]);
+  });
 }

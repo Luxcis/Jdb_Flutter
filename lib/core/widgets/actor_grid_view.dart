@@ -57,23 +57,30 @@ class ActorGridView extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        if (controller.error != null && controller.items.isEmpty) {
-          return ErrorRetryWidget(
-            message: userFacingErrorMessage(controller.error!),
-            onRetry: controller.refresh,
-          );
-        }
-        if (controller.isLoading && controller.items.isEmpty) {
-          return const Center(
-            child: SizedBox.square(
-              key: Key('actor-grid-initial-loading'),
-              dimension: 36,
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-        if (controller.items.isEmpty && emptyMessage != null) {
-          return EmptyState(message: emptyMessage!);
+        final phase = controller.phase;
+        switch (phase) {
+          case PaginationPhase.initialError:
+            return ErrorRetryWidget(
+              message: userFacingErrorMessage(controller.error!),
+              onRetry: controller.refresh,
+            );
+          case PaginationPhase.initialLoading:
+            return const Center(
+              child: SizedBox.square(
+                key: Key('actor-grid-initial-loading'),
+                dimension: 36,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            );
+          case PaginationPhase.empty:
+            if (emptyMessage != null) {
+              return EmptyState(message: emptyMessage!);
+            }
+          case PaginationPhase.content:
+          case PaginationPhase.loadingMore:
+          case PaginationPhase.refreshing:
+          case PaginationPhase.loadMoreError:
+            break;
         }
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -82,9 +89,8 @@ class ActorGridView extends StatelessWidget {
             final crossAxisSpacing = metrics.crossAxisSpacing;
             final tileWidth = metrics.tileWidth;
             final hasTail =
-                controller.items.isNotEmpty &&
-                ((!controller.isRefreshing && controller.isLoading) ||
-                    controller.error != null);
+                phase == PaginationPhase.loadingMore ||
+                phase == PaginationPhase.loadMoreError;
 
             return NotificationListener<ScrollNotification>(
               onNotification: (notification) {
@@ -138,7 +144,7 @@ class ActorGridView extends StatelessWidget {
                           );
                         }
 
-                        if (controller.isLoading) {
+                        if (phase == PaginationPhase.loadingMore) {
                           return const Center(
                             child: SizedBox.square(
                               key: Key('actor-grid-tail-loading'),
@@ -157,7 +163,7 @@ class ActorGridView extends StatelessWidget {
                         );
                       },
                     ),
-                    if (controller.isRefreshing)
+                    if (phase == PaginationPhase.refreshing)
                       const Positioned(
                         top: 0,
                         left: 0,

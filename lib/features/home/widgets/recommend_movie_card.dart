@@ -25,7 +25,7 @@ class RecommendMovieCard extends StatelessWidget {
             Flexible(
               fit: FlexFit.loose,
               child: AspectRatio(
-                aspectRatio: 3 / 2,
+                aspectRatio: 16 / 9,
                 child: MovieCoverImage(
                   movie.coverUrl,
                   variant: MovieImageVariant.cover,

@@ -10,12 +10,10 @@ class MovieGridView extends StatefulWidget {
   const MovieGridView({
     super.key,
     required this.controller,
-    this.showShuffle = false,
     this.crossAxisCount = 3,
     this.scrollToTopOnReload = false,
   });
   final PaginationController<MovieSummary> controller;
-  final bool showShuffle;
   final int crossAxisCount;
 
   /// 条件变化触发 reload（reloadEpoch 变化）时自动滚回顶部。
@@ -55,22 +53,28 @@ class _MovieGridViewState extends State<MovieGridView> {
       listenable: widget.controller,
       builder: (context, _) {
         _syncReloadEpoch();
-        if (widget.controller.error != null &&
-            widget.controller.items.isEmpty) {
-          return ErrorRetryWidget(
-            message: userFacingErrorMessage(widget.controller.error!),
-            onRetry: widget.controller.refresh,
-          );
+        final phase = widget.controller.phase;
+        switch (phase) {
+          case PaginationPhase.initialError:
+            return ErrorRetryWidget(
+              message: userFacingErrorMessage(widget.controller.error!),
+              onRetry: widget.controller.refresh,
+            );
+          case PaginationPhase.initialLoading:
+            return _GridSkeleton(
+              key: const Key('movie-grid-initial-loading'),
+              crossAxisCount: widget.crossAxisCount,
+            );
+          case PaginationPhase.empty:
+            return const EmptyState();
+          case PaginationPhase.content:
+          case PaginationPhase.loadingMore:
+          case PaginationPhase.refreshing:
+          case PaginationPhase.loadMoreError:
+            break;
         }
-        if (widget.controller.isLoading && widget.controller.items.isEmpty) {
-          return const Center(
-            key: Key('movie-grid-initial-loading'),
-            child: CircularProgressIndicator(),
-          );
-        }
-        if (widget.controller.items.isEmpty) {
-          return const EmptyState();
-        }
+        final showLoadMoreRetry = phase == PaginationPhase.loadMoreError;
+        final showLoadingMore = phase == PaginationPhase.loadingMore;
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (notification.metrics.extentAfter < 400 &&
@@ -101,17 +105,18 @@ class _MovieGridViewState extends State<MovieGridView> {
                             MovieCard(movie: widget.controller.items[index]),
                       ),
                     ),
-                    if (widget.controller.error != null &&
-                        widget.controller.items.isNotEmpty)
+                    if (showLoadMoreRetry)
                       SliverToBoxAdapter(
-                        child: TextButton.icon(
-                          key: const Key('movie-grid-load-more-retry'),
-                          onPressed: widget.controller.fetchMore,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('加载失败，点击重试'),
+                        child: Center(
+                          child: TextButton.icon(
+                            key: const Key('movie-grid-load-more-retry'),
+                            onPressed: widget.controller.fetchMore,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('重试'),
+                          ),
                         ),
                       ),
-                    if (widget.controller.isLoading)
+                    if (showLoadingMore)
                       const SliverToBoxAdapter(
                         child: Padding(
                           key: Key('movie-grid-loading-more'),
@@ -121,7 +126,7 @@ class _MovieGridViewState extends State<MovieGridView> {
                       ),
                   ],
                 ),
-                if (widget.controller.isRefreshing)
+                if (phase == PaginationPhase.refreshing)
                   const Positioned(
                     top: 0,
                     left: 0,
@@ -135,6 +140,35 @@ class _MovieGridViewState extends State<MovieGridView> {
           ),
         );
       },
+    );
+  }
+}
+
+/// 首屏加载占位：与正式网格同列数、同间距的静态骨架卡片。
+class _GridSkeleton extends StatelessWidget {
+  const _GridSkeleton({super.key, required this.crossAxisCount});
+
+  final int crossAxisCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(8),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.56,
+      ),
+      itemCount: crossAxisCount * 2,
+      itemBuilder: (_, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
     );
   }
 }

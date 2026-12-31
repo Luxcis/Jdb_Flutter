@@ -184,7 +184,7 @@ class _RenameListDialogState extends State<_RenameListDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('编辑清单'),
+    title: const Text('重命名清单'),
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -196,7 +196,7 @@ class _RenameListDialogState extends State<_RenameListDialog> {
         onPressed: () => Navigator.pop(context),
         child: const Text('取消'),
       ),
-      TextButton(onPressed: _submit, child: const Text('保存')),
+      FilledButton(onPressed: _submit, child: const Text('保存')),
     ],
   );
 }

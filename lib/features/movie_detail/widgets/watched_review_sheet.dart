@@ -84,7 +84,7 @@ class _WatchedReviewSheetState extends State<WatchedReviewSheet> {
                 FilledButton(
                   key: const Key('watched-review-submit-button'),
                   onPressed: _canSubmit ? _submit : null,
-                  child: Text(_submitting ? '提交中' : '提交'),
+                  child: Text(_submitting ? '保存中' : '保存'),
                 ),
               ],
             ),

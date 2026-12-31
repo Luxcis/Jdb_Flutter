@@ -18,10 +18,12 @@ class Top250FilterSheet extends StatefulWidget {
 
 class _Top250FilterSheetState extends State<Top250FilterSheet> {
   static const _videoTypes = [
-    (label: '有码', value: '0'),
-    (label: '无码', value: '1'),
-    (label: '欧美', value: '2'),
-    (label: 'FC2', value: '3'),
+    (label: '有码', type: 'video_type', value: '0'),
+    (label: '无码', type: 'video_type', value: '1'),
+    (label: '欧美', type: 'video_type', value: '2'),
+    (label: 'FC2', type: 'video_type', value: '3'),
+    (label: 'VR', type: 'vr', value: '4'),
+    (label: 'LTX破解', type: 'ltx', value: '5'),
   ];
   static const _startRanks = [1, 51, 101, 151, 201];
 
@@ -41,7 +43,7 @@ class _Top250FilterSheetState extends State<Top250FilterSheet> {
       key: const Key('top250-filter-list'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        Text('筛选', style: Theme.of(context).textTheme.headlineSmall),
+        Text('筛选', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -57,10 +59,9 @@ class _Top250FilterSheetState extends State<Top250FilterSheet> {
               CompactChoiceChip(
                 label: type.label,
                 selected:
-                    _value.type == 'video_type' &&
-                    _value.typeValue == type.value,
+                    _value.type == type.type && _value.typeValue == type.value,
                 onSelected: () => _emit(
-                  _value.copyWith(type: 'video_type', typeValue: type.value),
+                  _value.copyWith(type: type.type, typeValue: type.value),
                 ),
               ),
             for (final year in years)
@@ -90,8 +91,7 @@ class _Top250FilterSheetState extends State<Top250FilterSheet> {
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('未标「看过」'),
-          subtitle: const Text('仅查看还未被标记「看过」的影片'),
+          title: const Text('仅未看过'),
           value: _value.ignoreWatched,
           onChanged: (value) => _emit(_value.copyWith(ignoreWatched: value)),
         ),

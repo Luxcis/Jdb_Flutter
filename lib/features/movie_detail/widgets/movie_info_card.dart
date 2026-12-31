@@ -98,7 +98,12 @@ class MovieInfoCard extends StatelessWidget {
               Row(
                 spacing: 6,
                 children: [
-                  const Text('评分: '),
+                  Text(
+                    '评分',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   StarRating(score: detail.score!, semanticLabel: '影片评分'),
                   Text(detail.score!.toString()),
                 ],
@@ -217,9 +222,17 @@ class MovieMetadataLine extends StatelessWidget {
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
+      spacing: 8,
       children: [
-        Text('$label:', style: textStyle),
+        SizedBox(
+          width: 64,
+          child: Text(
+            label,
+            style: textStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
         Flexible(child: valueWidget),
       ],
     );

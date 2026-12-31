@@ -45,6 +45,12 @@ class MoviePreviewScreen extends StatefulWidget {
   State<MoviePreviewScreen> createState() => _MoviePreviewScreenState();
 }
 
+/// 预告片播放页的页面级阶段。
+///
+/// 取代 `_isLoading` / `_hasError` 两个可组合出非法状态的布尔字段；
+/// 页面渲染与重试入口统一按该阶段穷尽分支。
+enum _PreviewPhase { loading, ready, error }
+
 class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
   static const _cleanupStepTimeout = Duration(milliseconds: 1500);
 
@@ -55,8 +61,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
   _PlaybackSession? _session;
   _PlaybackSession? _failedSession;
   MoviePreviewOperationLease? _operationLease;
-  var _isLoading = true;
-  var _hasError = false;
+  _PreviewPhase _phase = _PreviewPhase.loading;
   var _isRetrying = false;
   var _orientationReady = false;
   var _lifecycleGeneration = 0;
@@ -116,6 +121,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
     _failedSession = null;
     _operationLease = null;
     _orientationReady = false;
+    _phase = _PreviewPhase.error;
     unawaited(_operationManager.release());
     unawaited(_cleanupSession(session));
     unawaited(_resetBrightness());
@@ -137,10 +143,16 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
 
   Widget _buildBody() {
     final session = _session;
-    if (!_isLoading && !_hasError && session != null) {
-      return _buildPlaybackBody(session);
+    switch (_phase) {
+      case _PreviewPhase.ready:
+        if (session != null) return _buildPlaybackBody(session);
+        // 不变量：ready 必须持有会话；异常退化到错误态，避免停在空白加载页。
+        return _buildStatusBody(hasError: true);
+      case _PreviewPhase.error:
+        return _buildStatusBody(hasError: true);
+      case _PreviewPhase.loading:
+        return _buildStatusBody(hasError: false);
     }
-    return _buildStatusBody(hasError: _hasError);
   }
 
   Widget _buildPlaybackBody(_PlaybackSession session) {
@@ -250,8 +262,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
         _operationManager.acquireWakelock(lease);
       }
       setState(() {
-        _isLoading = false;
-        _hasError = false;
+        _phase = _PreviewPhase.ready;
       });
     } catch (error, stackTrace) {
       _logIgnored('session-init', error, stackTrace);
@@ -293,8 +304,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
       _operationManager.releaseWakelock(lease);
     }
     setState(() {
-      _isLoading = false;
-      _hasError = true;
+      _phase = _PreviewPhase.error;
     });
     unawaited(_cleanupSession(session));
   }
@@ -312,8 +322,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
       await _cleanupSession(session);
       if (!_isCurrentGeneration(generation)) return;
       setState(() {
-        _isLoading = true;
-        _hasError = false;
+        _phase = _PreviewPhase.loading;
       });
       if (_orientationReady) {
         await _initializePlayback(generation);
@@ -341,8 +350,7 @@ class _MoviePreviewScreenState extends State<MoviePreviewScreen> {
 
   void _showPageError() {
     setState(() {
-      _isLoading = false;
-      _hasError = true;
+      _phase = _PreviewPhase.error;
     });
   }
 

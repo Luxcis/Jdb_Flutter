@@ -145,20 +145,20 @@ void main() {
     final store = _FakeStore();
     await _open(tester, AiTranslationSettingsScreen(store: store));
 
-    expect(find.text('测试连接时自动拼接 /chat/completions'), findsOneWidget);
+    expect(find.text('自动拼接 /chat/completions'), findsOneWidget);
 
     await tester.tap(find.byKey(_protocolKey));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Anthropic').last);
     await tester.pumpAndSettle();
-    expect(find.text('测试连接时自动拼接 /v1/messages'), findsOneWidget);
+    expect(find.text('自动拼接 /v1/messages'), findsOneWidget);
 
     await tester.tap(find.byKey(_protocolKey));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gemini').last);
     await tester.pumpAndSettle();
     expect(
-      find.text('测试连接时自动拼接 /v1beta/models/{模型}:generateContent'),
+      find.text('自动拼接 /v1beta/models/{模型}:generateContent'),
       findsOneWidget,
     );
 

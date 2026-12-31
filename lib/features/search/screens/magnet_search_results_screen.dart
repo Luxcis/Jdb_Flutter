@@ -106,7 +106,7 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
           controller: _textController,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: '搜索磁链...',
+            hintText: '搜索磁链',
             border: InputBorder.none,
           ),
           onSubmitted: _search,
@@ -140,21 +140,29 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
   }
 
   Widget _buildResults() {
-    if (_controller.error != null && _controller.items.isEmpty) {
-      return ErrorRetryWidget(message: '磁链搜索失败', onRetry: _controller.refresh);
-    }
-    if (_controller.isLoading && _controller.items.isEmpty) {
-      return const Center(
-        key: Key('magnet-results-initial-loading'),
-        child: CircularProgressIndicator(),
-      );
-    }
-    if (_controller.items.isEmpty) {
-      return const EmptyState(message: '未找到相关磁链');
+    final phase = _controller.phase;
+    switch (phase) {
+      case PaginationPhase.initialError:
+        return ErrorRetryWidget(
+          message: '磁链搜索失败',
+          onRetry: _controller.refresh,
+        );
+      case PaginationPhase.initialLoading:
+        return const Center(
+          key: Key('magnet-results-initial-loading'),
+          child: CircularProgressIndicator(),
+        );
+      case PaginationPhase.empty:
+        return const EmptyState(message: '未找到相关磁链');
+      case PaginationPhase.content:
+      case PaginationPhase.loadingMore:
+      case PaginationPhase.refreshing:
+      case PaginationPhase.loadMoreError:
+        break;
     }
     final showFooter =
-        _controller.isLoading ||
-        (_controller.error != null && _controller.items.isNotEmpty);
+        phase == PaginationPhase.loadingMore ||
+        phase == PaginationPhase.loadMoreError;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification is ScrollEndNotification &&
@@ -173,7 +181,7 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
           if (index < _controller.items.length) {
             return MagnetListTile(magnet: _controller.items[index]);
           }
-          if (_controller.isLoading) {
+          if (phase == PaginationPhase.loadingMore) {
             return const Padding(
               key: Key('magnet-results-loading-more'),
               padding: EdgeInsets.all(16),
@@ -185,7 +193,7 @@ class _MagnetSearchResultsScreenState extends State<MagnetSearchResultsScreen> {
               key: const Key('magnet-load-more-retry'),
               onPressed: _controller.fetchMore,
               icon: const Icon(Icons.refresh),
-              label: const Text('加载失败，点击重试'),
+              label: const Text('重试'),
             ),
           );
         },

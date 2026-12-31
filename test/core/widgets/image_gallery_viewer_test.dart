@@ -70,4 +70,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('image-gallery-viewer')), findsNothing);
   });
+
+  testWidgets('初始下标越界时夹取到有效范围', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ImageGalleryViewer(
+          urls: ['https://img.example.com/a.jpg'],
+          initialIndex: 5,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('空图片列表显示无图片占位而非越界计数', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: ImageGalleryViewer(urls: [], initialIndex: 0)),
+    );
+    await tester.pump();
+
+    expect(find.text('0 / 0'), findsOneWidget);
+    expect(find.text('暂无图片'), findsOneWidget);
+    expect(find.byType(PhotoViewGallery), findsNothing);
+  });
 }

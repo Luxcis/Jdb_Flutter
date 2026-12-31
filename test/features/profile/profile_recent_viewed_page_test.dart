@@ -98,7 +98,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('清空近期浏览？'), findsOneWidget);
+    expect(find.text('清空浏览记录？'), findsOneWidget);
 
     await tester.tap(find.text('取消'));
     await tester.pump();
@@ -121,6 +121,6 @@ void main() {
     expect(source.clearCalls, 1);
     // 刷新后空态 + SnackBar
     expect(find.text('暂无数据'), findsOneWidget);
-    expect(find.text('已清空近期浏览'), findsOneWidget);
+    expect(find.text('已清空浏览记录'), findsOneWidget);
   });
 }

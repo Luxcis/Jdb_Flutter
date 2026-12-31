@@ -11,6 +11,14 @@ class ProfileScreen extends StatelessWidget {
 
   final LoginCredentialStore? credentialStore;
 
+  static String _avatarInitial(Map<String, dynamic>? user) {
+    final username = user?['username'];
+    if (username is String && username.trim().isNotEmpty) {
+      return username.trim()[0].toUpperCase();
+    }
+    return '?';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -18,29 +26,34 @@ class ProfileScreen extends StatelessWidget {
     if (!auth.isLogged) {
       return Scaffold(
         appBar: AppBar(title: const Text('我的')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.person, size: 80, color: theme.colorScheme.outline),
-              const SizedBox(height: 16),
-              Text(
-                '登录后查看个人内容',
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        body: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.person,
+                    size: 64,
+                    color: theme.colorScheme.outline,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => context.push('/login?from=%2Fprofile'),
+                    child: const Text('登录或注册'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => context.push('/login?from=%2Fprofile'),
-                child: const Text('登录 / 注册'),
-              ),
-              const SizedBox(height: 24),
-              ListTile(
-                title: const Text('设置'),
-                leading: const Icon(Icons.settings),
-                onTap: () => context.push('/profile/settings'),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 24),
+            ListTile(
+              leading: const Icon(Icons.settings),
+              title: const Text('设置'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/profile/settings'),
+            ),
+          ],
         ),
       );
     }
@@ -49,16 +62,16 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Row(
               children: [
                 CircleAvatar(
-                  radius: 30,
+                  radius: 28,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
                   child: Text(
-                    ((auth.user ?? const {})['username'] as String? ?? '?')[0]
-                        .toUpperCase(),
-                    style: const TextStyle(fontSize: 24),
+                    _avatarInitial(auth.user),
+                    style: const TextStyle(fontSize: 22),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -68,12 +81,14 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Text(
                         (auth.user ?? const {})['username'] as String? ?? '用户',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: theme.textTheme.titleMedium,
                       ),
                       if ((auth.user ?? const {})['email'] is String)
                         Text(
                           auth.user!['email'] as String,
-                          style: Theme.of(context).textTheme.bodySmall,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                     ],
                   ),
@@ -84,13 +99,13 @@ class ProfileScreen extends StatelessWidget {
           const Divider(height: 1),
           _Cell(
             title: '我想看的',
-            subtitle: '我想看${auth.user?['want_watch_count'] ?? 0}部影片',
+            subtitle: '${auth.user?['want_watch_count'] ?? 0} 部影片',
             icon: Icons.bookmark_border,
             onTap: () => context.push(AppRoutes.profileWantWatch),
           ),
           _Cell(
             title: '我看过的',
-            subtitle: '我已看过${auth.user?['watched_count'] ?? 0}部影片',
+            subtitle: '${auth.user?['watched_count'] ?? 0} 部影片',
             icon: Icons.done_all,
             onTap: () => context.push(AppRoutes.profileWatched),
           ),
@@ -121,8 +136,11 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => context.push('/profile/settings'),
           ),
           ListTile(
-            title: const Text('退出登录'),
-            leading: const Icon(Icons.logout),
+            title: Text(
+              '退出登录',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+            leading: Icon(Icons.logout, color: theme.colorScheme.error),
             onTap: () async {
               final following = context.read<FollowingTagsProvider>();
               final store =

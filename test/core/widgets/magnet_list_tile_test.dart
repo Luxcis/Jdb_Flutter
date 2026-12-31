@@ -69,7 +69,7 @@ void main() {
     );
 
     expect(find.text('桥本香菜.torrent'), findsOneWidget);
-    expect(find.text('3 个文件 / 1 MB'), findsOneWidget);
+    expect(find.text('3 个文件，1 MB'), findsOneWidget);
     expect(find.text('2026-08-03'), findsOneWidget);
     expect(find.text('高清'), findsOneWidget);
     expect(find.text('字幕'), findsOneWidget);

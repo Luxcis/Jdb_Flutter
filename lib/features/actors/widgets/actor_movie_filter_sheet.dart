@@ -29,7 +29,7 @@ class ActorMovieFilterSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
             child: Row(
               children: [
-                Text('筛选', style: Theme.of(context).textTheme.titleLarge),
+                Text('筛选', style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
                 PopupMenuButton<String>(
                   initialValue: controller.sortBy,

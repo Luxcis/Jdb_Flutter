@@ -108,7 +108,7 @@ class _SearchScreenState extends State<SearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
-            hintText: '搜索...',
+            hintText: '搜索影片、演员或番号',
             border: InputBorder.none,
           ),
           onSubmitted: _search,

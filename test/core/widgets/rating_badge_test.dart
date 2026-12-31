@@ -2,29 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jade/core/widgets/rating_badge.dart';
 
-/// WCAG 相对亮度对比度。
-double contrastRatio(Color foreground, Color background) {
-  final first = foreground.computeLuminance();
-  final second = background.computeLuminance();
-  final lighter = first > second ? first : second;
-  final darker = first > second ? second : first;
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-({Color background, Color foreground}) badgeColors(WidgetTester tester) {
-  final container = tester.widget<Container>(
-    find.descendant(
-      of: find.byType(RatingBadge),
-      matching: find.byType(Container),
-    ),
-  );
-  final decoration = container.decoration! as BoxDecoration;
-  final text = tester.widget<Text>(
-    find.descendant(of: find.byType(RatingBadge), matching: find.byType(Text)),
-  );
-  return (background: decoration.color!, foreground: text.style!.color!);
-}
-
 Future<void> pumpBadge(WidgetTester tester, int rank) {
   return tester.pumpWidget(
     MaterialApp(
@@ -36,24 +13,23 @@ Future<void> pumpBadge(WidgetTester tester, int rank) {
 }
 
 void main() {
-  testWidgets('前三名徽章文字对比度不低于 4.5:1', (tester) async {
-    for (final rank in const [1, 2, 3]) {
-      await pumpBadge(tester, rank);
-      final colors = badgeColors(tester);
-      expect(
-        contrastRatio(colors.foreground, colors.background),
-        greaterThanOrEqualTo(4.5),
-        reason: '第 $rank 名前景 ${colors.foreground} / 底色 ${colors.background}',
+  testWidgets('按名次选择盾形资源：前三名金银铜、其余灰色', (tester) async {
+    for (final entry in const {
+      1: 'assets/images/ranking_1.png',
+      2: 'assets/images/ranking_2.png',
+      3: 'assets/images/ranking_3.png',
+      4: 'assets/images/ranking_4.png',
+      12: 'assets/images/ranking_4.png',
+    }.entries) {
+      await pumpBadge(tester, entry.key);
+      final image = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(RatingBadge),
+          matching: find.byType(Image),
+        ),
       );
-    }
-  });
-
-  testWidgets('前三名使用深色前景而非白色', (tester) async {
-    for (final rank in const [1, 2, 3]) {
-      await pumpBadge(tester, rank);
-      final colors = badgeColors(tester);
-      expect(colors.foreground, isNot(Colors.white), reason: '第 $rank 名');
-      expect(colors.foreground.computeLuminance(), lessThan(0.2));
+      final provider = image.image as AssetImage;
+      expect(provider.assetName, entry.value, reason: '第 ${entry.key} 名');
     }
   });
 
@@ -118,5 +94,17 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(22), reason: '第 $rank 名');
       expect(size.height, greaterThanOrEqualTo(22), reason: '第 $rank 名');
     }
+  });
+
+  testWidgets('名次文字为白色粗体', (tester) async {
+    await pumpBadge(tester, 1);
+    final text = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(RatingBadge),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(text.style?.color, Colors.white);
+    expect(text.style?.fontWeight, FontWeight.bold);
   });
 }

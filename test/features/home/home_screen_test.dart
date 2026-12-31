@@ -133,7 +133,7 @@ void main() {
     await _pumpHome(tester);
 
     expect(find.byType(HomeSearchBar), findsOneWidget);
-    expect(find.text('输入演员或番号等关键字'), findsOneWidget);
+    expect(find.text('搜索影片、演员或番号'), findsOneWidget);
     final searchTop = tester.getTopLeft(find.byType(HomeSearchBar)).dy;
     final tofuTop = tester.getTopLeft(find.byType(TofuScroll)).dy;
     expect(searchTop, lessThan(tofuTop));

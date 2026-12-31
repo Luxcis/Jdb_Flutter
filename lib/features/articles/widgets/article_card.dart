@@ -59,13 +59,13 @@ class ArticleCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: scheme.error,
+                            color: scheme.secondaryContainer,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             article.category!,
                             style: textTheme.labelSmall?.copyWith(
-                              color: scheme.onError,
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                         ),

@@ -129,7 +129,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: SectionHeader(
                   title: '佳片推荐',
                   trailing: '往期推荐',
-                  bold: true,
                   onTrailing: _openHistoryRecommend,
                 ),
               ),
@@ -186,53 +185,59 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _recommendSection(HomeSection? section) {
-    if (section == null || section.isLoading) {
-      return _sectionLoading(
-        height: 220,
-        key: const Key('home-loading-recommends'),
-      );
+    final phase = section?.phase ?? HomeSectionPhase.initialLoading;
+    switch (phase) {
+      case HomeSectionPhase.initialLoading:
+      case HomeSectionPhase.reloading:
+        return _sectionPlaceholder(
+          height: 220,
+          key: const Key('home-loading-recommends'),
+        );
+      case HomeSectionPhase.initialError:
+      case HomeSectionPhase.failedWithContent:
+        return _sectionError(
+          message: section!.error!,
+          onRetry: () => _retrySection(HomeSectionKind.recommends),
+        );
+      case HomeSectionPhase.empty:
+        return const SliverToBoxAdapter(child: EmptyState(message: '暂无推荐'));
+      case HomeSectionPhase.content:
+        return SliverToBoxAdapter(
+          child: SizedBox(
+            height: 220,
+            child: RecommendCarousel(
+              movies: section!.items,
+              onMovieTap: (movie) => context.push('/movie/${movie.id}'),
+            ),
+          ),
+        );
     }
-    if (section.error != null) {
-      return _sectionError(
-        message: section.error!,
-        onRetry: () => _retrySection(HomeSectionKind.recommends),
-      );
-    }
-    if (section.isEmpty) return const SliverToBoxAdapter(child: EmptyState());
-    return SliverToBoxAdapter(
-      child: SizedBox(
-        height: 220,
-        child: RecommendCarousel(
-          movies: section.items,
-          onMovieTap: (movie) => context.push('/movie/${movie.id}'),
-        ),
-      ),
-    );
   }
 
   Widget _gridSection(HomeSection? section, {required HomeSectionKind kind}) {
-    if (section == null || section.isLoading) {
-      return _sectionLoading(
-        height: 640,
-        key: Key('home-loading-${kind.name}'),
-      );
+    final phase = section?.phase ?? HomeSectionPhase.initialLoading;
+    switch (phase) {
+      case HomeSectionPhase.initialLoading:
+      case HomeSectionPhase.reloading:
+        return _sectionPlaceholder(
+          height: 640,
+          key: Key('home-loading-${kind.name}'),
+        );
+      case HomeSectionPhase.initialError:
+      case HomeSectionPhase.failedWithContent:
+        return _sectionError(
+          message: section!.error!,
+          onRetry: () => _retrySection(kind),
+        );
+      case HomeSectionPhase.empty:
+      case HomeSectionPhase.content:
+        return _buildGrid(section!.items);
     }
-    if (section.error != null) {
-      return _sectionError(
-        message: section.error!,
-        onRetry: () => _retrySection(kind),
-      );
-    }
-    return _buildGrid(section.items);
   }
 
-  Widget _sectionLoading({required double height, required Key key}) {
+  Widget _sectionPlaceholder({required double height, required Key key}) {
     return SliverToBoxAdapter(
-      child: SizedBox(
-        height: height,
-        key: key,
-        child: const Center(child: CircularProgressIndicator()),
-      ),
+      child: SizedBox(height: height, key: key),
     );
   }
 
@@ -246,9 +251,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildGrid(List items) {
-    if (items.isEmpty) return const SliverToBoxAdapter(child: EmptyState());
+    if (items.isEmpty) {
+      return const SliverToBoxAdapter(child: EmptyState());
+    }
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
@@ -272,7 +279,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return SliverToBoxAdapter(
       child: SizedBox(
-        height: 72,
+        height: 56,
         child: Center(
           child: TextButton(
             key: key,
@@ -284,11 +291,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Text('换一组'),
                 if (isLoading)
                   const SizedBox.square(
-                    dimension: 18,
+                    dimension: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.refresh),
+                  const Icon(Icons.refresh, size: 18),
               ],
             ),
           ),

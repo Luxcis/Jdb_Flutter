@@ -86,7 +86,20 @@ Map<String, dynamic> normalizeMovieSummaryJson(Map<String, dynamic> json) {
     'duration': apiIntOrNull(json['duration']),
     'score': apiDoubleOrNull(json['score']),
     'ranking': apiIntOrNull(json['ranking']),
+    'preview_images': _imageUrls(json['preview_images']),
+    'can_play': apiBool(json['can_play'] ?? json['playable'], false),
+    'play_subtitle': apiInt(json['play_subtitle'], 0),
+    'has_cnsub': apiBool(json['has_cnsub'] ?? json['has_subtitle'], false),
+    'magnets_count': apiInt(json['magnets_count'] ?? json['magnet_count'], 0),
+    'crack_magnet_model_name': _crackMagnetModelName(
+      json['crack_magnet_model'],
+    ),
   };
+}
+
+String? _crackMagnetModelName(dynamic value) {
+  if (value is Map) return _nonEmptyApiString(value['name']);
+  return _nonEmptyApiString(value);
 }
 
 Map<String, dynamic> normalizeActorSummaryJson(Map<String, dynamic> json) {

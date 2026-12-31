@@ -33,6 +33,19 @@ abstract final class AppTheme {
     return ThemeData(
       colorScheme: colorScheme,
       appBarTheme: _appBarTheme(colorScheme.brightness),
+      // 视觉层级以间距和字号表达，卡片保持扁平，去掉 Material 3 默认的高程染色。
+      cardTheme: CardThemeData(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: colorScheme.surfaceContainerLow,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      dividerTheme: DividerThemeData(
+        color: colorScheme.outlineVariant,
+        thickness: 1,
+        space: 1,
+      ),
     );
   }
 

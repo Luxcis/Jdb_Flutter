@@ -63,6 +63,58 @@ void main() {
     expect(movie.coverUrl, '');
   });
 
+  test('normalizeMovieSummaryJson 解析 Top250 预览图与卡片状态字段', () {
+    final movie = MovieSummary.fromJson(
+      normalizeMovieSummaryJson({
+        'id': 'm1',
+        'number': 'ABC-001',
+        'title': 'Title',
+        'cover_url': 'cover.jpg',
+        'preview_images': [
+          {'large_url': 'shots/l1.jpg', 'thumb_url': 'shots/t1.jpg'},
+          {'thumb_url': 'shots/t2.jpg'},
+          'shots/plain.jpg',
+        ],
+        'can_play': true,
+        'play_subtitle': '1',
+        'has_cnsub': '1',
+        'magnets_count': '12',
+        'crack_magnet_model': {'key': 'ltx', 'name': 'LTX'},
+      }),
+    );
+
+    expect(movie.previewImages, [
+      'shots/l1.jpg',
+      'shots/t2.jpg',
+      'shots/plain.jpg',
+    ]);
+    expect(movie.canPlay, isTrue);
+    expect(movie.playSubtitle, 1);
+    expect(movie.hasCnsub, isTrue);
+    expect(movie.magnetsCount, 12);
+    expect(movie.crackMagnetModelName, 'LTX');
+  });
+
+  test('normalizeMovieSummaryJson 缺失卡片字段时取默认值', () {
+    final movie = MovieSummary.fromJson(
+      normalizeMovieSummaryJson({
+        'id': 'm1',
+        'number': 'ABC-001',
+        'title': 'Title',
+        'cover_url': 'cover.jpg',
+        'preview_images': null,
+        'crack_magnet_model': null,
+      }),
+    );
+
+    expect(movie.previewImages, isEmpty);
+    expect(movie.canPlay, isFalse);
+    expect(movie.playSubtitle, 0);
+    expect(movie.hasCnsub, isFalse);
+    expect(movie.magnetsCount, 0);
+    expect(movie.crackMagnetModelName, isNull);
+  });
+
   test('normalizeActorSummaryJson 为缺失的演员字符串字段提供兜底值', () {
     final actor = ActorSummary.fromJson(
       normalizeActorSummaryJson({'id': null, 'name': null, 'avatar': null}),

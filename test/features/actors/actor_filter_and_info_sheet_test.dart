@@ -157,7 +157,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('12 部影片'), findsOneWidget);
+    expect(find.text('12 部影片'), findsWidgets);
     expect(find.text('25 岁'), findsOneWidget);
     // 生日/出生地/罩杯/胸围/腰围/臀围缺失时统一展示 --。
     expect(find.text('--'), findsWidgets);

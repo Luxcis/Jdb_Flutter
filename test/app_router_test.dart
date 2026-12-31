@@ -70,7 +70,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextField, '搜索磁链...'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '搜索磁链'), findsOneWidget);
   });
 
   testWidgets('磁链结果路由空查询时返回磁链搜索首页', (tester) async {
@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(router.state.uri.path, AppRoutes.magnetSearch);
-    expect(find.widgetWithText(TextField, '搜索磁链...'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '搜索磁链'), findsOneWidget);
   });
 
   testWidgets('/reviews 渲染短评页面', (tester) async {
