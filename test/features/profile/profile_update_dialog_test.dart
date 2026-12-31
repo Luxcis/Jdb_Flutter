@@ -299,4 +299,52 @@ void main() {
     expect(find.text('安装包校验失败，已阻止安装'), findsNothing);
     expect(find.text('无法校验安装包完整性，已阻止安装'), findsNothing);
   });
+
+  testWidgets('校验编排抛异常时收起为可重试失败态而非永久校验中', (tester) async {
+    await _pumpDialog(
+      tester,
+      install: (path) async => throw StateError('installer crashed'),
+    );
+
+    await tester.tap(find.text('立即更新'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('正在校验安装包完整性…'), findsNothing);
+    expect(find.text('安装包已下载，请在通知栏/文件管理器中安装'), findsOneWidget);
+    expect(find.text('安装'), findsOneWidget, reason: '异常后允许手动重试安装');
+    expect(find.text('校验中…'), findsNothing);
+  });
+
+  testWidgets('重新下载会清空上一轮进度', (tester) async {
+    final secondDownloadGate = Completer<String>();
+    var downloads = 0;
+
+    await _pumpDialog(
+      tester,
+      download: (result, onProgress) async {
+        downloads++;
+        if (downloads == 1) {
+          onProgress(80, 100);
+          return '/tmp/app.apk';
+        }
+        await secondDownloadGate.future;
+        return '/tmp/app.apk';
+      },
+      install: (path) async => ApkInstallOutcome.hashMismatch,
+    );
+
+    await tester.tap(find.text('立即更新'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('重新下载'), findsOneWidget);
+
+    await tester.tap(find.text('重新下载'));
+    await tester.pump();
+
+    expect(find.text('正在下载更新… 0%'), findsOneWidget, reason: '新一轮下载不沿用旧进度');
+    secondDownloadGate.complete('/tmp/app.apk');
+    await tester.pump();
+    await tester.pumpAndSettle();
+  });
 }

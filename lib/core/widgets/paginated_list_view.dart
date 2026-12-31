@@ -20,18 +20,27 @@ class PaginatedListView<T> extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      if (controller.error != null && controller.items.isEmpty) {
-        return ErrorRetryWidget(
-          message: userFacingErrorMessage(controller.error!),
-          onRetry: controller.refresh,
-        );
+      switch (controller.phase) {
+        case PaginationPhase.initialError:
+          return ErrorRetryWidget(
+            message: userFacingErrorMessage(controller.error!),
+            onRetry: controller.refresh,
+          );
+        case PaginationPhase.initialLoading:
+          return const Center(child: CircularProgressIndicator());
+        case PaginationPhase.empty:
+          return EmptyState(message: emptyMessage);
+        case PaginationPhase.content:
+        case PaginationPhase.loadingMore:
+        case PaginationPhase.refreshing:
+        case PaginationPhase.loadMoreError:
+          break;
       }
-      if (controller.isLoading && controller.items.isEmpty) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (controller.items.isEmpty) return EmptyState(message: emptyMessage);
 
-      final hasTail = controller.isLoading || controller.error != null;
+      // 保留内容刷新中不显示尾部重试/加载（与 MovieGridView 行为一致）。
+      final hasTail =
+          controller.phase == PaginationPhase.loadingMore ||
+          controller.phase == PaginationPhase.loadMoreError;
       return NotificationListener<ScrollNotification>(
         onNotification: (notification) {
           if ((notification is ScrollUpdateNotification ||

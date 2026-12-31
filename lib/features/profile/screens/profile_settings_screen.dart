@@ -103,9 +103,15 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   Future<void> _loadCacheSize() async {
-    final size = await _cacheService.getCacheSizeBytes();
-    if (!mounted) return;
-    setState(() => _cacheSizeBytes = size);
+    try {
+      final size = await _cacheService.getCacheSizeBytes();
+      if (!mounted) return;
+      setState(() => _cacheSizeBytes = size);
+    } catch (_) {
+      // 计算失败时回落为 0 并允许后续操作，避免异常逃逸或停在「计算中…」。
+      if (!mounted) return;
+      setState(() => _cacheSizeBytes = 0);
+    }
   }
 
   Future<void> _loadAppVersion() async {
@@ -144,11 +150,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _checkForUpdate() async {
     if (_checkingUpdate) return;
+    // 版本仍在读取或读取失败时无法可靠判断是否有更新，直接提示重试，
+    // 避免拿占位版本比较得出「有新版本」的错误结论。
+    if (_appVersion == '…' || _appVersion == '未知') {
+      AppSnackBar.show(context, const SnackBar(content: Text('检查更新失败，请稍后重试')));
+      return;
+    }
     setState(() => _checkingUpdate = true);
     try {
       final proxy = context.read<SettingsProvider>().githubProxy;
       final checker = UpdateChecker(
-        currentVersion: _appVersion == '…' ? '0.0.0' : _appVersion,
+        currentVersion: _appVersion,
         proxy: proxy,
         client: widget.updateHttpClient,
       );

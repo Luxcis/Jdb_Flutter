@@ -6,6 +6,7 @@ import 'package:jade/core/widgets/list_summary_tile.dart';
 import 'package:jade/core/widgets/magnet_list_tile.dart';
 import 'package:jade/core/widgets/review_tile.dart';
 import 'package:jade/features/movie_detail/models/movie_review_sort.dart';
+import 'package:jade/features/movie_detail/services/detail_section_state.dart';
 import 'package:jade/features/movie_detail/widgets/movie_section.dart';
 
 /// 磁链下载列表（含错误/空态，独立可重试）。
@@ -25,8 +26,15 @@ class MovieMagnetList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null) {
+    final phase = loading
+        ? DetailSectionPhase.loading
+        : (error != null
+              ? DetailSectionPhase.failed
+              : DetailSectionPhase.loaded);
+    if (phase == DetailSectionPhase.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (phase == DetailSectionPhase.failed) {
       return ScrollableTabError(message: '磁链加载失败', onRetry: onRetry);
     }
     if (magnets.isEmpty) return const Center(child: Text('暂无磁链'));
@@ -59,8 +67,15 @@ class MovieRelatedListList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null) {
+    final phase = loading
+        ? DetailSectionPhase.loading
+        : (error != null
+              ? DetailSectionPhase.failed
+              : DetailSectionPhase.loaded);
+    if (phase == DetailSectionPhase.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (phase == DetailSectionPhase.failed) {
       return ScrollableTabError(message: '相关清单加载失败', onRetry: onRetry);
     }
     if (lists.isEmpty) return const Center(child: Text('暂无相关清单'));

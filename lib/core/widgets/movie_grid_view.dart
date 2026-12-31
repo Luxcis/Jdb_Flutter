@@ -55,22 +55,28 @@ class _MovieGridViewState extends State<MovieGridView> {
       listenable: widget.controller,
       builder: (context, _) {
         _syncReloadEpoch();
-        if (widget.controller.error != null &&
-            widget.controller.items.isEmpty) {
-          return ErrorRetryWidget(
-            message: userFacingErrorMessage(widget.controller.error!),
-            onRetry: widget.controller.refresh,
-          );
+        final phase = widget.controller.phase;
+        switch (phase) {
+          case PaginationPhase.initialError:
+            return ErrorRetryWidget(
+              message: userFacingErrorMessage(widget.controller.error!),
+              onRetry: widget.controller.refresh,
+            );
+          case PaginationPhase.initialLoading:
+            return const Center(
+              key: Key('movie-grid-initial-loading'),
+              child: CircularProgressIndicator(),
+            );
+          case PaginationPhase.empty:
+            return const EmptyState();
+          case PaginationPhase.content:
+          case PaginationPhase.loadingMore:
+          case PaginationPhase.refreshing:
+          case PaginationPhase.loadMoreError:
+            break;
         }
-        if (widget.controller.isLoading && widget.controller.items.isEmpty) {
-          return const Center(
-            key: Key('movie-grid-initial-loading'),
-            child: CircularProgressIndicator(),
-          );
-        }
-        if (widget.controller.items.isEmpty) {
-          return const EmptyState();
-        }
+        final showLoadMoreRetry = phase == PaginationPhase.loadMoreError;
+        final showLoadingMore = phase == PaginationPhase.loadingMore;
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (notification.metrics.extentAfter < 400 &&
@@ -101,8 +107,7 @@ class _MovieGridViewState extends State<MovieGridView> {
                             MovieCard(movie: widget.controller.items[index]),
                       ),
                     ),
-                    if (widget.controller.error != null &&
-                        widget.controller.items.isNotEmpty)
+                    if (showLoadMoreRetry)
                       SliverToBoxAdapter(
                         child: TextButton.icon(
                           key: const Key('movie-grid-load-more-retry'),
@@ -111,7 +116,7 @@ class _MovieGridViewState extends State<MovieGridView> {
                           label: const Text('加载失败，点击重试'),
                         ),
                       ),
-                    if (widget.controller.isLoading)
+                    if (showLoadingMore)
                       const SliverToBoxAdapter(
                         child: Padding(
                           key: Key('movie-grid-loading-more'),
@@ -121,7 +126,7 @@ class _MovieGridViewState extends State<MovieGridView> {
                       ),
                   ],
                 ),
-                if (widget.controller.isRefreshing)
+                if (phase == PaginationPhase.refreshing)
                   const Positioned(
                     top: 0,
                     left: 0,

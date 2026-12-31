@@ -11,6 +11,14 @@ class ProfileScreen extends StatelessWidget {
 
   final LoginCredentialStore? credentialStore;
 
+  static String _avatarInitial(Map<String, dynamic>? user) {
+    final username = user?['username'];
+    if (username is String && username.trim().isNotEmpty) {
+      return username.trim()[0].toUpperCase();
+    }
+    return '?';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -56,8 +64,7 @@ class ProfileScreen extends StatelessWidget {
                 CircleAvatar(
                   radius: 30,
                   child: Text(
-                    ((auth.user ?? const {})['username'] as String? ?? '?')[0]
-                        .toUpperCase(),
+                    _avatarInitial(auth.user),
                     style: const TextStyle(fontSize: 24),
                   ),
                 ),

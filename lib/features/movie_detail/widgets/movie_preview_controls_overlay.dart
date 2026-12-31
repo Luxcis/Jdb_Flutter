@@ -312,44 +312,49 @@ class _MoviePreviewControlsOverlayState
     if (_isRateMenuOpen) return;
     _isRateMenuOpen = true;
     _resetHideTimer();
-    final selected = await showModalBottomSheet<double>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '播放倍速',
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12.0),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8.0,
-                  runSpacing: 8.0,
-                  children: [
-                    for (final rate in MoviePreviewControlsOverlay.rateOptions)
-                      ChoiceChip(
-                        key: MoviePreviewControlsOverlay.rateOptionKey(rate),
-                        label: Text(_formatRate(rate)),
-                        selected: rate == _rateController.selectedRate,
-                        onSelected: (_) {
-                          Navigator.of(sheetContext).pop(rate);
-                        },
-                      ),
-                  ],
-                ),
-              ],
+    double? selected;
+    try {
+      selected = await showModalBottomSheet<double>(
+        context: context,
+        builder: (sheetContext) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 12.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '播放倍速',
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12.0),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8.0,
+                    runSpacing: 8.0,
+                    children: [
+                      for (final rate
+                          in MoviePreviewControlsOverlay.rateOptions)
+                        ChoiceChip(
+                          key: MoviePreviewControlsOverlay.rateOptionKey(rate),
+                          label: Text(_formatRate(rate)),
+                          selected: rate == _rateController.selectedRate,
+                          onSelected: (_) {
+                            Navigator.of(sheetContext).pop(rate);
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    } finally {
+      _isRateMenuOpen = false;
+    }
     if (!mounted) return;
-    _isRateMenuOpen = false;
     _keepVisibleOnInteraction();
     if (selected != null) {
       _rateController.select(selected);

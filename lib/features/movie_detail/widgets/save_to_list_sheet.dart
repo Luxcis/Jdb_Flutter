@@ -37,6 +37,9 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
   bool _creating = false;
   Object? _error;
 
+  /// 请求代际：重新加载/重试会递增，旧的首页与后续分页响应一律丢弃。
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -56,12 +59,14 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
   }
 
   Future<void> _loadFirstPage() async {
+    final generation = ++_loadGeneration;
     if (mounted) {
       setState(() {
         _page = 1;
         _loading = true;
         _error = null;
         _hasMore = false;
+        _loadingMore = false;
       });
     }
     try {
@@ -70,14 +75,14 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
         page: 1,
         limit: _pageSize,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _lists = lists;
         _hasMore = lists.length >= _pageSize;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _error = error;
         _loading = false;
@@ -94,6 +99,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
   }
 
   Future<void> _loadNextPage() async {
+    final generation = _loadGeneration;
     setState(() => _loadingMore = true);
     final nextPage = _page + 1;
     try {
@@ -102,7 +108,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
         page: nextPage,
         limit: _pageSize,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _page = nextPage;
         _lists = [..._lists, ...lists];
@@ -110,7 +116,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
         _loadingMore = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() => _loadingMore = false);
       _showMessage('清单加载失败');
     }
@@ -118,8 +124,7 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
 
   Future<void> _toggleList(ListModel list) async {
     if (_pendingListIds.contains(list.id)) return;
-    final index = _lists.indexWhere((item) => item.id == list.id);
-    if (index < 0) return;
+    if (!_lists.any((item) => item.id == list.id)) return;
     final nextHasMovie = !list.hasMovie;
     final nextCount = (list.movieCount + (nextHasMovie ? 1 : -1)).clamp(
       0,
@@ -127,9 +132,9 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
     );
     setState(() {
       _pendingListIds.add(list.id);
-      _lists[index] = list.copyWith(
-        hasMovie: nextHasMovie,
-        movieCount: nextCount,
+      _replaceList(
+        list.id,
+        list.copyWith(hasMovie: nextHasMovie, movieCount: nextCount),
       );
     });
     try {
@@ -140,13 +145,22 @@ class _MovieSaveToListSheetState extends State<MovieSaveToListSheet> {
       );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _lists[index] = list);
+      if (_lists.any((item) => item.id == list.id)) {
+        setState(() => _replaceList(list.id, list));
+      }
       _showMessage(nextHasMovie ? '添加失败' : '移除失败');
     } finally {
       if (mounted) {
         setState(() => _pendingListIds.remove(list.id));
       }
     }
+  }
+
+  /// 按 id 原地替换，避免列表重载重排后按旧下标写错条目。
+  void _replaceList(String id, ListModel value) {
+    final index = _lists.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    _lists[index] = value;
   }
 
   Future<void> _createList() async {

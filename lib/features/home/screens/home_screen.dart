@@ -186,44 +186,54 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _recommendSection(HomeSection? section) {
-    if (section == null || section.isLoading) {
-      return _sectionLoading(
-        height: 220,
-        key: const Key('home-loading-recommends'),
-      );
+    final phase = section?.phase ?? HomeSectionPhase.initialLoading;
+    switch (phase) {
+      case HomeSectionPhase.initialLoading:
+      case HomeSectionPhase.reloading:
+        return _sectionLoading(
+          height: 220,
+          key: const Key('home-loading-recommends'),
+        );
+      case HomeSectionPhase.initialError:
+      case HomeSectionPhase.failedWithContent:
+        return _sectionError(
+          message: section!.error!,
+          onRetry: () => _retrySection(HomeSectionKind.recommends),
+        );
+      case HomeSectionPhase.empty:
+        return const SliverToBoxAdapter(child: EmptyState());
+      case HomeSectionPhase.content:
+        return SliverToBoxAdapter(
+          child: SizedBox(
+            height: 220,
+            child: RecommendCarousel(
+              movies: section!.items,
+              onMovieTap: (movie) => context.push('/movie/${movie.id}'),
+            ),
+          ),
+        );
     }
-    if (section.error != null) {
-      return _sectionError(
-        message: section.error!,
-        onRetry: () => _retrySection(HomeSectionKind.recommends),
-      );
-    }
-    if (section.isEmpty) return const SliverToBoxAdapter(child: EmptyState());
-    return SliverToBoxAdapter(
-      child: SizedBox(
-        height: 220,
-        child: RecommendCarousel(
-          movies: section.items,
-          onMovieTap: (movie) => context.push('/movie/${movie.id}'),
-        ),
-      ),
-    );
   }
 
   Widget _gridSection(HomeSection? section, {required HomeSectionKind kind}) {
-    if (section == null || section.isLoading) {
-      return _sectionLoading(
-        height: 640,
-        key: Key('home-loading-${kind.name}'),
-      );
+    final phase = section?.phase ?? HomeSectionPhase.initialLoading;
+    switch (phase) {
+      case HomeSectionPhase.initialLoading:
+      case HomeSectionPhase.reloading:
+        return _sectionLoading(
+          height: 640,
+          key: Key('home-loading-${kind.name}'),
+        );
+      case HomeSectionPhase.initialError:
+      case HomeSectionPhase.failedWithContent:
+        return _sectionError(
+          message: section!.error!,
+          onRetry: () => _retrySection(kind),
+        );
+      case HomeSectionPhase.empty:
+      case HomeSectionPhase.content:
+        return _buildGrid(section!.items);
     }
-    if (section.error != null) {
-      return _sectionError(
-        message: section.error!,
-        onRetry: () => _retrySection(kind),
-      );
-    }
-    return _buildGrid(section.items);
   }
 
   Widget _sectionLoading({required double height, required Key key}) {

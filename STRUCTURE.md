@@ -107,5 +107,6 @@ lib/features/<feature_name>/
 
 - `RULES.md`：项目级约定（结构、主题、发布流程）。
 - `docs/main/jdb-product-spec.md`：产品需求规范。
+- `docs/main/state-machines.md`：隐式/显式状态机目录（状态归属、迁移、不变量与修改指引）。
 - `docs/main/`：API 逆向工程文档、安全签名/域名/图片处理说明。
 - `docs/superpowers/`：各功能的设计（`specs/`）与实现（`plans/`）文档。
